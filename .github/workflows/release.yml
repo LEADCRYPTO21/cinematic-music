@@ -1,0 +1,51 @@
+name: Release
+
+# Builds the self-contained Windows app and publishes it as a GitHub Release
+# whenever a version tag (v1.0.0, v1.1.0, ...) is pushed.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create, e.g. v1.0.1'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test tests/CinematicMusic.Core.Tests -c Release
+
+      - name: Publish self-contained exe
+        run: >
+          dotnet publish src/CinematicMusic/CinematicMusic.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -o publish
+
+      - name: Package zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "pkg/Cinematic Music" | Out-Null
+          Copy-Item publish/CinematicMusic.exe "pkg/Cinematic Music/"
+          Copy-Item "packaging/How to run.txt" "pkg/Cinematic Music/"
+          Compress-Archive -Path "pkg/Cinematic Music" -DestinationPath CinematicMusic-Windows.zip -CompressionLevel Optimal
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Cinematic Music ${{ github.event.inputs.tag || github.ref_name }}
+          body_path: packaging/release-notes.md
+          files: CinematicMusic-Windows.zip
+          make_latest: true

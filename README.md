@@ -80,14 +80,16 @@ No API keys are needed. LRCLIB is a free, open lyrics database with no sign-up.
 ## Install / run
 
 ### Option A: prebuilt exe
+**Download:** https://github.com/LEADCRYPTO21/cinematic-music/releases/latest → `CinematicMusic-Windows.zip`. Extract it first (right-click → Extract All…).
+
 1. Put `CinematicMusic.exe` anywhere, e.g. `C:\Apps\CinematicMusic\`.
 2. Double-click it. Windows SmartScreen may warn because the exe isn't code-signed. Click **More info → Run anyway**.
 3. Play a song in Spotify or YouTube Music. Both monitors light up.
 
 ### Option B: build from source
 ```powershell
-git clone <your copy of this folder>
-cd CinematicMusic
+git clone https://github.com/LEADCRYPTO21/cinematic-music
+cd cinematic-music
 .\build.ps1             # runs the tests, builds Release and launches the app
 .\build.ps1 -Publish    # creates publish\CinematicMusic.exe (self-contained, single file)
 ```
@@ -205,3 +207,16 @@ The only network traffic is to `lrclib.net`, sending the song title, artist, alb
 - **A hotkey does nothing:** another app may already own Ctrl+Alt+S or Ctrl+Alt+M. Cinematic Music shows a notification at startup if so, and the log says which one failed. You can always bring the displays back by clicking the tray icon or double-clicking `CinematicMusic.exe` again.
 - **"It closed when I pressed Esc":** Esc only hides the displays; the app stays in the tray. Windows 11 hides new tray icons under the **^** arrow. Drag it onto the taskbar to keep it visible.
 - **Something looks wrong:** Settings → *Open log*, and check `app.log`.
+
+---
+
+## Publishing a new version
+
+Releases are built automatically by GitHub Actions (`.github/workflows/release.yml`) on GitHub's Windows runners. Push a version tag:
+```bash
+git tag v1.0.1
+```
+```bash
+git push origin v1.0.1
+```
+Or run the **Release** workflow manually from the Actions tab and enter a tag. The zip appears under Releases a few minutes later.

@@ -1,0 +1,15 @@
+CINEMATIC MUSIC - how to run
+
+1. Right-click the downloaded zip > Extract All... (don't run it from inside the zip).
+2. Open the extracted 'Cinematic Music' folder and double-click CinematicMusic.exe.
+3. If Windows shows 'Windows protected your PC', click 'More info' > 'Run anyway'.
+   (The app isn't code-signed, so SmartScreen warns about it.)
+4. Play a song in Spotify, YouTube Music or any media app. Both screens light up.
+
+Shortcuts:
+  Ctrl+Alt+S  Settings (choose which monitor shows the player / lyrics)
+  Ctrl+Alt+M  Show / hide the displays
+  Esc         Hide to the system tray (look under the ^ arrow on the taskbar)
+
+No .NET or other installs are needed. Windows 10 (2004+) or Windows 11, 64-bit.
+Settings: %APPDATA%\CinematicMusic   Log: %LOCALAPPDATA%\CinematicMusic\logs
