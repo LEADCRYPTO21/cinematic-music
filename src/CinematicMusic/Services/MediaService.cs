@@ -20,8 +20,11 @@ namespace CinematicMusic.Services;
 public sealed class MediaService : IDisposable
 {
     private readonly Dispatcher _ui;
-    private readonly DispatcherTimer _poll;
-    private readonly DispatcherTimer _propsDebounce;
+    // Polling and debouncing use thread-pool timers (not DispatcherTimers): they keep firing on
+    // schedule even when the windows are idle/unfocused, and only post results to the UI thread.
+    private System.Threading.Timer? _poll;
+    private int _pollBusy;
+    private int _propsEventCounter;
     private readonly Dictionary<string, GsmtcSession> _watched = new(StringComparer.OrdinalIgnoreCase);
     private GsmtcManager? _manager;
     private GsmtcSession? _session;
@@ -31,14 +34,7 @@ public sealed class MediaService : IDisposable
     public MediaService(Dispatcher ui)
     {
         _ui = ui;
-        _poll = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(1000) };
-        _poll.Tick += async (_, _) => await PollAsync();
-        _propsDebounce = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromMilliseconds(150) };
-        _propsDebounce.Tick += async (_, _) =>
-        {
-            _propsDebounce.Stop();
-            await RefreshPropertiesAsync();
-        };
+
     }
 
     public TrackInfo Track { get; private set; } = TrackInfo.Empty;
@@ -78,7 +74,8 @@ public sealed class MediaService : IDisposable
     {
         try
         {
-            _manager = await GsmtcManager.RequestAsync();
+            // Created on a thread-pool (MTA) thread so its events never depend on the UI thread's message pump.
+            _manager = await Task.Run(async () => await GsmtcManager.RequestAsync());
         }
         catch (Exception ex)
         {
@@ -89,7 +86,7 @@ public sealed class MediaService : IDisposable
         _manager.SessionsChanged += (_, _) => _ui.InvokeAsync(SelectSessionAsync);
         _manager.CurrentSessionChanged += (_, _) => _ui.InvokeAsync(SelectSessionAsync);
         await SelectSessionAsync();
-        _poll.Start();
+        _poll = new System.Threading.Timer(_ => OnPollTick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
     public IReadOnlyList<string> GetSourceApps()
@@ -292,7 +289,7 @@ public sealed class MediaService : IDisposable
 
         _session.MediaPropertiesChanged += OnMediaPropertiesChanged;
         _session.TimelinePropertiesChanged += OnTimelineChanged;
-        await RefreshPropertiesAsync();
+        await RefreshPropertiesAsync(forceArtwork: true);
         RefreshPlaybackInfo();
         RefreshTimeline();
     }
@@ -304,13 +301,30 @@ public sealed class MediaService : IDisposable
             else await SelectSessionAsync(); // maybe another app started playing
         });
 
-    private void OnMediaPropertiesChanged(GsmtcSession sender, MediaPropertiesChangedEventArgs args) =>
-        _ui.InvokeAsync(() =>
+    private void OnMediaPropertiesChanged(GsmtcSession sender, MediaPropertiesChangedEventArgs args)
+    {
+        // Coalesce bursts (apps often send title, then artist, then artwork) without a DispatcherTimer.
+        var ticket = Interlocked.Increment(ref _propsEventCounter);
+        _ = Task.Delay(150).ContinueWith(_ =>
         {
-            if (!Same(sender, _session)) return;
-            _propsDebounce.Stop();
-            _propsDebounce.Start();
-        });
+            if (ticket != Volatile.Read(ref _propsEventCounter)) return;
+            _ui.BeginInvoke(DispatcherPriority.Normal, new Action(async () =>
+            {
+                if (Same(sender, _session)) await RefreshPropertiesAsync(forceArtwork: true);
+            }));
+        }, TaskScheduler.Default);
+    }
+
+    private void OnPollTick()
+    {
+        if (Interlocked.Exchange(ref _pollBusy, 1) == 1) return; // previous poll still running
+        _ui.BeginInvoke(DispatcherPriority.Normal, new Action(async () =>
+        {
+            try { await PollAsync(); }
+            catch (Exception ex) { Log.Error("Poll failed", ex); }
+            finally { Interlocked.Exchange(ref _pollBusy, 0); }
+        }));
+    }
 
     private void OnTimelineChanged(GsmtcSession sender, TimelinePropertiesChangedEventArgs args) =>
         _ui.InvokeAsync(() =>
@@ -326,21 +340,26 @@ public sealed class MediaService : IDisposable
         if (_session is null) return;
         RefreshPlaybackInfo();
         RefreshTimeline();
-        if (!Track.IsEmpty && Artwork is null && DateTime.UtcNow - _lastArtworkRetry > TimeSpan.FromSeconds(3))
-        {
-            _lastArtworkRetry = DateTime.UtcNow;
-            await RefreshPropertiesAsync();
-        }
+
+        // Don't rely on MediaPropertiesChanged alone (Spotify and some browsers skip it, notably
+        // when a song ends and the next one starts by itself): check the actual song every second.
+        var retryArtwork = !Track.IsEmpty && Artwork is null && DateTime.UtcNow - _lastArtworkRetry > TimeSpan.FromSeconds(3);
+        if (retryArtwork) _lastArtworkRetry = DateTime.UtcNow;
+        await RefreshPropertiesAsync(forceArtwork: retryArtwork);
     }
 
     // ------------------------------------------------------------------ state refresh
 
-    private async Task RefreshPropertiesAsync()
+    /// <summary>
+    /// Reads title/artist/album; raises TrackChanged when the song changed. Artwork is reloaded only
+    /// on a song change or when <paramref name="forceArtwork"/> (so polling doesn't flicker the cover).
+    /// </summary>
+    private async Task RefreshPropertiesAsync(bool forceArtwork)
     {
         var session = _session;
         if (session is null) return;
         GlobalSystemMediaTransportControlsSessionMediaProperties? props;
-        try { props = await session.TryGetMediaPropertiesAsync(); }
+        try { props = await Task.Run(async () => await session.TryGetMediaPropertiesAsync()); }
         catch (Exception ex)
         {
             Log.Error("Reading media properties failed", ex);
@@ -352,11 +371,24 @@ public sealed class MediaService : IDisposable
         var track = new TrackInfo(props.Title ?? string.Empty, artist ?? string.Empty, props.AlbumTitle ?? string.Empty,
             Clock.Duration, session.SourceAppUserModelId);
 
+        // Some apps briefly report an empty title between songs; don't treat that as "stopped".
+        if (track.IsEmpty && !Track.IsEmpty && IsPlaying) return;
+
         var changed = track.Identity != Track.Identity;
         if (changed)
         {
+            Log.Info($"Track: {track.Artist} - {track.Title}");
             SetTrack(track);
             if (!HasTimeline) Clock.Reset(TimeSpan.Zero, DateTimeOffset.Now, IsPlaying);
+            // Cover art often arrives a moment after the title: look again shortly.
+            _ = Task.Delay(1500).ContinueWith(_ => _ui.BeginInvoke(DispatcherPriority.Normal, new Action(async () =>
+            {
+                if (Same(session, _session) && track.Identity == Track.Identity) await RefreshPropertiesAsync(forceArtwork: true);
+            })), TaskScheduler.Default);
+        }
+        else if (!forceArtwork)
+        {
+            return;
         }
 
         var version = ++_artworkVersion;
@@ -469,11 +501,15 @@ public sealed class MediaService : IDisposable
 
     private static async Task<(BitmapSource Image, (Rgb, Rgb) Palette)> LoadArtworkAsync(global::Windows.Storage.Streams.IRandomAccessStreamReference reference)
     {
-        using var ras = await reference.OpenReadAsync();
-        using var src = ras.AsStreamForRead();
-        var buffer = new MemoryStream();
-        await src.CopyToAsync(buffer);
-        var bytes = buffer.ToArray();
+        // Read the thumbnail entirely on the thread pool.
+        var bytes = await Task.Run(async () =>
+        {
+            using var ras = await reference.OpenReadAsync();
+            using var src = ras.AsStreamForRead();
+            var buffer = new MemoryStream();
+            await src.CopyToAsync(buffer);
+            return buffer.ToArray();
+        });
 
         // Decode off the UI thread; frozen bitmaps can cross threads.
         return await Task.Run(() =>
@@ -515,7 +551,7 @@ public sealed class MediaService : IDisposable
 
     public void Dispose()
     {
-        _poll.Stop();
+        _poll?.Dispose();
         foreach (var s in _watched.Values)
         {
             try { s.PlaybackInfoChanged -= OnAnyPlaybackInfoChanged; } catch { }

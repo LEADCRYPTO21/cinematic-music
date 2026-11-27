@@ -22,6 +22,7 @@ public partial class App : Application
             return;
         }
 
+        DisablePowerThrottling();
         DispatcherUnhandledException += OnUnhandled;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             Log.Error("Unhandled (domain)", args.ExceptionObject as Exception);
@@ -44,6 +45,31 @@ public partial class App : Application
             Log.Error("Startup failed", ex);
             MessageBox.Show($"Cinematic Music could not start:\n\n{ex.Message}", "Cinematic Music", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    /// <summary>
+    /// Opt out of Windows 11 background throttling (EcoQoS / timer coalescing). The displays must
+    /// keep updating while another app has focus, e.g. when the next song starts by itself.
+    /// </summary>
+    private static void DisablePowerThrottling()
+    {
+        try
+        {
+            var state = new Interop.NativeMethods.PROCESS_POWER_THROTTLING_STATE
+            {
+                Version = 1,
+                ControlMask = Interop.NativeMethods.PROCESS_POWER_THROTTLING_EXECUTION_SPEED |
+                              Interop.NativeMethods.PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+                StateMask = 0, // 0 = throttling OFF for the controlled policies
+            };
+            Interop.NativeMethods.SetProcessInformation(Interop.NativeMethods.GetCurrentProcess(),
+                Interop.NativeMethods.ProcessPowerThrottling, ref state,
+                (uint)System.Runtime.InteropServices.Marshal.SizeOf<Interop.NativeMethods.PROCESS_POWER_THROTTLING_STATE>());
+        }
+        catch
+        {
+            // Older Windows: nothing to opt out of.
         }
     }
 

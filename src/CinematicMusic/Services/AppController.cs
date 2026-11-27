@@ -22,7 +22,7 @@ public sealed class AppController : IDisposable
 {
     private readonly SettingsStore _store;
     private readonly DispatcherTimer _saveDebounce;
-    private readonly DispatcherTimer _lyricsDebounce;
+    private int _lyricsTicket;
     private readonly DispatcherTimer _idleTimer;
     private readonly LyricsService _lyricsService;
     private readonly AudioLevelMonitor _audio = new();
@@ -59,12 +59,6 @@ public sealed class AppController : IDisposable
         {
             _saveDebounce.Stop();
             try { _store.Save(Settings); } catch (Exception ex) { Log.Error("Saving settings failed", ex); }
-        };
-        _lyricsDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
-        _lyricsDebounce.Tick += async (_, _) =>
-        {
-            _lyricsDebounce.Stop();
-            await FetchLyricsAsync();
         };
         _idleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _idleTimer.Tick += (_, _) => CheckIdle();
@@ -286,7 +280,7 @@ public sealed class AppController : IDisposable
         _lyricsTrackIdentity = track.Identity;
 
         _lyricsCts?.Cancel();
-        _lyricsDebounce.Stop();
+        var ticket = ++_lyricsTicket;
         _trackOffsetMs = 0;
 
         if (track.IsEmpty)
@@ -299,7 +293,13 @@ public sealed class AppController : IDisposable
             ShowDisplays(activate: false);
 
         SetLyrics(LyricsState.Loading, null);
-        _lyricsDebounce.Start(); // lets the timeline (duration) arrive and absorbs rapid skipping
+        // Short pause lets the timeline (duration) arrive and absorbs rapid skipping. Uses a
+        // thread-pool delay so it fires on time even while the windows sit idle.
+        var dispatcher = Application.Current.Dispatcher;
+        _ = Task.Delay(450).ContinueWith(_ => dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(async () =>
+        {
+            if (ticket == _lyricsTicket) await FetchLyricsAsync();
+        })), TaskScheduler.Default);
     }
 
     private async Task FetchLyricsAsync()

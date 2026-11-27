@@ -14,7 +14,7 @@
     <AssemblyName>CinematicMusic</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>Cinematic Music</Product>
     <!-- Allows building on non-Windows CI machines; the app itself runs only on Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
