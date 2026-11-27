@@ -1,0 +1,33 @@
+<Window x:Class="CinematicMusic.Windows.LyricsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:CinematicMusic.Controls"
+        Title="Cinematic Music — Lyrics"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="Black" UseLayoutRounding="True">
+    <Grid x:Name="Root" Background="Black">
+        <c:AmbientBackdrop x:Name="Backdrop" />
+        <c:LyricsView x:Name="Lyrics" />
+        <c:MessagesLyricsView x:Name="Messages" Visibility="Collapsed" />
+
+        <!-- Subtle track caption (bottom-left) -->
+        <StackPanel x:Name="Caption" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                    Margin="64,0,0,56" Opacity="0">
+            <Border x:Name="CaptionArtFrame" Width="54" Height="54" CornerRadius="10" ClipToBounds="True" Background="#14FFFFFF">
+                <Image x:Name="CaptionArt" Stretch="UniformToFill" />
+            </Border>
+            <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="CaptionTitle" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Foreground="#D9FFFFFF" />
+                <TextBlock x:Name="CaptionArtist" FontFamily="{StaticResource TextFont}" FontSize="15" Foreground="#80FFFFFF" Margin="0,2,0,0" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Small toast for offset changes / file loads -->
+        <Border x:Name="Toast" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,60,0,0" Padding="22,10"
+                CornerRadius="18" Background="#B0101016" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" Opacity="0">
+            <TextBlock x:Name="ToastText" FontFamily="{StaticResource TextFont}" FontSize="16" Foreground="White" />
+        </Border>
+
+        <c:NeonFrame x:Name="Frame" />
+    </Grid>
+</Window>

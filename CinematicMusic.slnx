@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CinematicMusic.Core/CinematicMusic.Core.csproj" />
+    <Project Path="src/CinematicMusic/CinematicMusic.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CinematicMusic.Core.Tests/CinematicMusic.Core.Tests.csproj" />
+  </Folder>
+</Solution>

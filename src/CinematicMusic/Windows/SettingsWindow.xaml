@@ -1,0 +1,216 @@
+<Window x:Class="CinematicMusic.Windows.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cinematic Music — Settings"
+        ThemeMode="Dark"
+        Width="760" Height="860" MinWidth="620" MinHeight="500"
+        WindowStartupLocation="CenterScreen" Topmost="True"
+        Icon="pack://application:,,,/Assets/app.ico">
+    <Window.Resources>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,28,0,12" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,16,0" />
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.55" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,8" />
+        </Style>
+        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Margin" Value="0,4" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Padding="28,22,28,14">
+            <StackPanel>
+                <TextBlock Text="Cinematic Music" FontSize="28" FontWeight="Bold" />
+                <Border Height="2" Margin="0,10,0,0" CornerRadius="1" Background="{DynamicResource AccentGradientBrush}" HorizontalAlignment="Left" Width="180" />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="28,0,28,20">
+            <StackPanel>
+
+                <!-- ================= Displays ================= -->
+                <TextBlock Style="{StaticResource Section}" Text="Displays" Margin="0,4,0,12" />
+                <ItemsControl x:Name="MonitorList" Margin="0,0,0,10">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding DisplayLabel}" Opacity="0.7" Margin="0,2" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Player layout" />
+                    <ComboBox x:Name="PlayerLayoutBox" Grid.Row="2" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <TextBlock Style="{StaticResource Label}" Text="Music player on" />
+                    <ComboBox x:Name="PlayerMonitorBox" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Lyrics on" />
+                    <ComboBox x:Name="LyricsMonitorBox" Grid.Row="1" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                </Grid>
+                <TextBlock Style="{StaticResource Note}" Text="Choosing the same monitor for both shows a split layout. Assignments are remembered; if a monitor is disconnected the app falls back automatically and restores your layout when it is reconnected." />
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
+                    <Button x:Name="IdentifyButton" Content="Identify monitors" Padding="14,6" />
+                    <Button x:Name="ShowDisplaysButton" Content="Show / hide displays" Padding="14,6" Margin="10,0,0,0" />
+                </StackPanel>
+                <CheckBox x:Name="AlwaysOnTopBox" Content="Keep displays above other windows" />
+                <CheckBox x:Name="HideCursorBox" Content="Hide the mouse cursor over displays when idle" />
+
+                <!-- ================= Lighting ================= -->
+                <TextBlock Style="{StaticResource Section}" Text="Lighting" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Label}" Text="Preset" />
+                    <ComboBox x:Name="PresetBox" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <Border Grid.Column="2" Width="110" Height="30" Margin="12,0,0,0" CornerRadius="15" Background="{DynamicResource AccentGradientBrush}" />
+                </Grid>
+                <Grid x:Name="CustomColorsPanel" Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Label}" Text="Custom colors (hex)" />
+                    <DockPanel Grid.Column="1" Margin="0,0,8,0">
+                        <Border x:Name="CustomPrimarySwatch" DockPanel.Dock="Right" Width="26" Height="26" CornerRadius="13" Margin="8,0,0,0" />
+                        <TextBox x:Name="CustomPrimaryBox" />
+                    </DockPanel>
+                    <DockPanel Grid.Column="2">
+                        <Border x:Name="CustomSecondarySwatch" DockPanel.Dock="Right" Width="26" Height="26" CornerRadius="13" Margin="8,0,0,0" />
+                        <TextBox x:Name="CustomSecondaryBox" />
+                    </DockPanel>
+                </Grid>
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Label}" Text="Glow intensity" />
+                    <Slider x:Name="GlowSlider" Grid.Column="1" Minimum="0" Maximum="1" Margin="0,6" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Pulse speed" />
+                    <Slider x:Name="PulseSlider" Grid.Row="1" Grid.Column="1" Minimum="2" Maximum="14" IsDirectionReversed="True" Margin="0,6" ToolTip="Seconds per breath (slower → faster)" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Artwork backdrop" />
+                    <Slider x:Name="BackdropSlider" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="0.5" Margin="0,6" />
+                </Grid>
+                <CheckBox x:Name="PulseBox" Content="Subtle pulsing glow" />
+                <CheckBox x:Name="AudioReactiveBox" Content="Lighting reacts to the music's loudness" />
+                <TextBlock Style="{StaticResource Note}" Margin="28,0,0,4" Text="Measures the output level of your default audio device (WASAPI loopback). Nothing is recorded or stored." />
+                <CheckBox x:Name="EdgeFlowBox" Content="Slowly flowing edge colors" />
+                <CheckBox x:Name="AmbientLightBox" Content="Drifting colored light behind the content (off = pure black)" />
+                <CheckBox x:Name="AlbumBackdropBox" Content="Blurred album artwork in the background" />
+
+                <!-- ================= Lyrics ================= -->
+                <TextBlock Style="{StaticResource Section}" Text="Lyrics" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Label}" Text="Display" />
+                    <ComboBox x:Name="StyleBox" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Position" />
+                    <ComboBox x:Name="AlignBox" Grid.Row="1" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Font" />
+                    <ComboBox x:Name="FontBox" Grid.Row="2" Grid.Column="1" IsEditable="True" Margin="0,4" />
+                    <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Text size" />
+                    <Slider x:Name="SizeSlider" Grid.Row="3" Grid.Column="1" Minimum="0.6" Maximum="1.6" Margin="0,6" />
+                    <TextBlock Grid.Row="4" Style="{StaticResource Label}" x:Name="OffsetLabel" Text="Global timing" />
+                    <Slider x:Name="OffsetSlider" Grid.Row="4" Grid.Column="1" Minimum="-2000" Maximum="2000" TickFrequency="50" IsSnapToTickEnabled="True" Margin="0,6"
+                            ToolTip="Positive values show lyrics earlier (useful for Bluetooth audio latency)" />
+                    <TextBlock Grid.Row="5" Style="{StaticResource Label}" x:Name="LeadLabel" Text="Messages timing" />
+                    <Slider x:Name="LeadSlider" Grid.Row="5" Grid.Column="1" Minimum="-300" Maximum="800" TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,6"
+                            ToolTip="How early text bubbles and words start animating. Increase if bubbles feel late, decrease if early." />
+                </Grid>
+                <CheckBox x:Name="EstimateBox" Content="Animate word highlighting for line-synced lyrics (estimated)" />
+                <TextBlock Style="{StaticResource Note}" Margin="28,0,0,4" Text="Exact word timing is used automatically when the lyrics provide it (enhanced LRC)." />
+                <CheckBox x:Name="CaptionBox" Content="Show song title and artwork in the lyrics corner (Standard display)" />
+                <CheckBox x:Name="ThemeBubblesBox" Content="Messages: color sent bubbles with the lighting colors instead of iMessage blue" />
+                <WrapPanel Margin="0,10,0,0">
+                    <Button x:Name="LoadLrcButton" Content="Load .lrc for current song…" Padding="14,6" Margin="0,0,10,8" />
+                    <Button x:Name="RemoveOverrideButton" Content="Forget loaded file" Padding="14,6" Margin="0,0,10,8" />
+                    <Button x:Name="ReloadButton" Content="Re-download lyrics" Padding="14,6" Margin="0,0,10,8" />
+                    <Button x:Name="ClearCacheButton" Content="Clear lyrics cache" Padding="14,6" Margin="0,0,10,8" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource Note}" Text="Lyrics are provided by LRCLIB (lrclib.net), a free, open lyrics database. No account or API key is needed." />
+
+                <!-- ================= Behaviour ================= -->
+                <TextBlock Style="{StaticResource Section}" Text="Behavior" />
+                <CheckBox x:Name="LaunchBox" Content="Launch with Windows" />
+                <CheckBox x:Name="StartTrayBox" Content="Start minimized to the system tray" />
+                <CheckBox x:Name="AutoShowBox" Content="Show displays automatically when music starts playing" />
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Label}" Text="Hide when idle" />
+                    <ComboBox x:Name="IdleBox" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Music source" />
+                    <ComboBox x:Name="SourceBox" Grid.Row="1" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                </Grid>
+                <TextBlock Style="{StaticResource Note}" Text="Automatic follows whichever app is playing. Pick an app to always prefer it (e.g. Spotify) when several are open." />
+
+                <!-- ================= Shortcuts ================= -->
+                <TextBlock Style="{StaticResource Section}" Text="Keyboard shortcuts" />
+                <TextBlock x:Name="ShortcutsText" FontFamily="Cascadia Mono, Consolas" FontSize="13" Opacity="0.8" LineHeight="22" />
+
+                <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                    <Button x:Name="OpenDataButton" Content="Open settings folder" Padding="14,6" />
+                    <Button x:Name="OpenLogButton" Content="Open log" Padding="14,6" Margin="10,0,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Padding="28,12">
+            <DockPanel>
+                <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Done" Padding="28,7" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" />
+                <TextBlock VerticalAlignment="Center" Opacity="0.5" Text="Changes apply instantly and are saved automatically." />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

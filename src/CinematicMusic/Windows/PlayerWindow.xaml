@@ -1,0 +1,211 @@
+<Window x:Class="CinematicMusic.Windows.PlayerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:CinematicMusic.Controls"
+        Title="Cinematic Music — Player"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="Black" UseLayoutRounding="True">
+    <Grid x:Name="Root" Background="Black">
+        <c:AmbientBackdrop x:Name="Backdrop" />
+
+        <Viewbox x:Name="Scaler" Stretch="Uniform" Margin="56">
+            <Grid x:Name="Layout" Width="1600" Height="900">
+
+                <!-- ============ Artwork ============ -->
+                <Grid x:Name="ArtBlock" Width="600" Height="600" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- Ambient glow: a blurred, enlarged copy of the artwork -->
+                    <Grid x:Name="ArtGlowHost" Opacity="0.8" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <ScaleTransform ScaleX="1.12" ScaleY="1.12" />
+                        </Grid.RenderTransform>
+                        <Grid.Effect>
+                            <BlurEffect Radius="70" RenderingBias="Performance" />
+                        </Grid.Effect>
+                        <Image x:Name="ArtGlow" Stretch="UniformToFill" />
+                    </Grid>
+
+                    <Border x:Name="ArtFrame" CornerRadius="24" Background="#0DFFFFFF" ClipToBounds="True">
+                        <Grid>
+                            <Path x:Name="ArtPlaceholder" Data="{StaticResource IconNote}" Fill="#33FFFFFF" Width="160" Height="160" Stretch="Uniform" />
+                            <Image x:Name="ArtA" Stretch="UniformToFill" RenderTransformOrigin="0.5,0.5" Opacity="0">
+                                <Image.RenderTransform><ScaleTransform /></Image.RenderTransform>
+                            </Image>
+                            <Image x:Name="ArtB" Stretch="UniformToFill" RenderTransformOrigin="0.5,0.5" Opacity="0">
+                                <Image.RenderTransform><ScaleTransform /></Image.RenderTransform>
+                            </Image>
+                        </Grid>
+                    </Border>
+                    <Border x:Name="ArtOutline" CornerRadius="24" BorderThickness="1.5" BorderBrush="{DynamicResource EdgeBrush}" Opacity="0.9" />
+                </Grid>
+
+                <!-- ============ Track info + controls ============ -->
+                <StackPanel x:Name="InfoBlock" VerticalAlignment="Center" Width="760">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform />
+                    </StackPanel.RenderTransform>
+
+                    <TextBlock x:Name="SourceLabel" FontFamily="{StaticResource TextFont}" FontSize="17" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}" Effect="{DynamicResource TextGlow}" Text="N O W   P L A Y I N G" />
+
+                    <TextBlock x:Name="TitleText" Margin="0,22,0,0" FontFamily="{StaticResource DisplayFont}" FontSize="64" FontWeight="Bold"
+                               Foreground="White" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="172" LineHeight="80" Text="Waiting for music">
+                        <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+                    </TextBlock>
+
+                    <TextBlock x:Name="ArtistText" Margin="0,10,0,0" FontFamily="{StaticResource DisplayFont}" FontSize="34" FontWeight="SemiBold"
+                               Foreground="#C8FFFFFF" TextTrimming="CharacterEllipsis" Text="Play something in Spotify, YouTube Music or any media app">
+                        <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+                    </TextBlock>
+
+                    <TextBlock x:Name="AlbumText" Margin="0,8,0,0" FontFamily="{StaticResource TextFont}" FontSize="21"
+                               Foreground="#66FFFFFF" TextTrimming="CharacterEllipsis">
+                        <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+                    </TextBlock>
+
+                    <c:NeonSlider x:Name="SeekBar" Margin="0,56,0,0" />
+                    <Grid Margin="0,4,0,0">
+                        <TextBlock x:Name="PositionText" Style="{StaticResource Caption}" Text="0:00" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="DurationText" Style="{StaticResource Caption}" Text="0:00" HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <Grid Margin="0,30,0,0">
+                        <StackPanel x:Name="Transport" Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button x:Name="PrevButton" Style="{StaticResource IconButton}" Width="80" Height="80" ToolTip="Previous (P)">
+                                <Path Data="{StaticResource IconPrevious}" Style="{StaticResource IconPath}" Width="34" Height="34" />
+                            </Button>
+                            <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Width="124" Height="124" Margin="44,0" ToolTip="Play / Pause (Space)">
+                                <Grid Width="116" Height="116">
+                                    <Ellipse Stroke="{DynamicResource EdgeBrush}" StrokeThickness="8" Opacity="0.75">
+                                        <Ellipse.Effect><BlurEffect Radius="18" RenderingBias="Performance" /></Ellipse.Effect>
+                                    </Ellipse>
+                                    <Ellipse Fill="#12FFFFFF" Stroke="{DynamicResource EdgeBrush}" StrokeThickness="2" />
+                                    <Path x:Name="PlayIcon" Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" Width="42" Height="42" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="NextButton" Style="{StaticResource IconButton}" Width="80" Height="80" ToolTip="Next (N)">
+                                <Path Data="{StaticResource IconNext}" Style="{StaticResource IconPath}" Width="34" Height="34" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel x:Name="VolumeRow" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,30,0,0">
+                        <Grid Width="30" Height="30" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconSpeaker}" Fill="#B3FFFFFF" Stretch="Uniform" />
+                            <Path Data="{StaticResource IconWaves}" Stroke="#B3FFFFFF" StrokeThickness="1.6" Stretch="None" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                                <Path.RenderTransform><ScaleTransform ScaleX="1.25" ScaleY="1.25" /></Path.RenderTransform>
+                            </Path>
+                        </Grid>
+                        <c:NeonSlider x:Name="VolumeBar" Width="300" Margin="20,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="VolumeText" Style="{StaticResource Caption}" FontSize="16" Width="70" Margin="16,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Viewbox>
+
+        <!-- ================= Compact player (default) ================= -->
+        <Viewbox x:Name="CompactScaler" Stretch="Uniform">
+            <Grid x:Name="CompactLayout" Width="1600" Height="900">
+                <StackPanel x:Name="CompactColumn" VerticalAlignment="Center" HorizontalAlignment="Center" Width="560" Margin="0,-50,0,0">
+                    <Grid x:Name="CArtBlock" Width="330" Height="330" RenderTransformOrigin="0.5,0.5">
+                        <Grid x:Name="CArtGlowHost" Opacity="0.7" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform><ScaleTransform ScaleX="1.1" ScaleY="1.1" /></Grid.RenderTransform>
+                            <Grid.Effect><BlurEffect Radius="55" RenderingBias="Performance" /></Grid.Effect>
+                            <Image x:Name="CArtGlow" Stretch="UniformToFill" />
+                        </Grid>
+                        <Border CornerRadius="20" Background="#0DFFFFFF" ClipToBounds="True">
+                            <Grid>
+                                <Path x:Name="CArtPlaceholder" Data="{StaticResource IconNote}" Fill="#33FFFFFF" Width="110" Height="110" Stretch="Uniform" />
+                                <Image x:Name="CArtA" Stretch="UniformToFill" Opacity="0" />
+                                <Image x:Name="CArtB" Stretch="UniformToFill" Opacity="0" />
+                            </Grid>
+                        </Border>
+                        <Border CornerRadius="20" BorderThickness="1" BorderBrush="#26FFFFFF" />
+                    </Grid>
+
+                    <TextBlock x:Name="CTitle" Margin="0,34,0,0" FontFamily="{StaticResource DisplayFont}" FontSize="31" FontWeight="Bold"
+                               Foreground="White" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="37" MaxHeight="76"
+                               Text="Waiting for music">
+                        <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock x:Name="CArtist" Margin="0,6,0,0" FontFamily="{StaticResource TextFont}" FontSize="19" Foreground="#99FFFFFF"
+                               TextAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+                    </TextBlock>
+
+                    <c:NeonSlider x:Name="CSeek" Width="400" Height="22" Margin="0,22,0,0" />
+                    <Grid Width="400">
+                        <TextBlock x:Name="CPos" Style="{StaticResource Caption}" FontSize="13" Text="0:00" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="CDur" Style="{StaticResource Caption}" FontSize="13" Text="0:00" HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button x:Name="CShuffle" Style="{StaticResource IconButton}" Width="56" Height="56" ToolTip="Shuffle">
+                            <Grid Width="50" Height="50">
+                                <Ellipse Fill="#1CFFFFFF" />
+                                <Path x:Name="CShuffleIcon" Data="{StaticResource IconShuffle}" Stroke="#C8FFFFFF" StrokeThickness="1.7" Stretch="Uniform" Width="20" Height="20" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="CPrev" Style="{StaticResource IconButton}" Width="56" Height="56" Margin="12,0,0,0" ToolTip="Previous (P)">
+                            <Grid Width="50" Height="50">
+                                <Ellipse Fill="#1CFFFFFF" />
+                                <Path Data="{StaticResource IconPrevious}" Style="{StaticResource IconPath}" Width="18" Height="18" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="CPlay" Style="{StaticResource IconButton}" Width="104" Height="60" Margin="12,0,0,0" ToolTip="Play / Pause (Space)">
+                            <Border Width="98" Height="54" CornerRadius="27" Background="#2EFFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1">
+                                <Path x:Name="CPlayIcon" Data="{StaticResource IconPlay}" Style="{StaticResource IconPath}" Width="22" Height="22" />
+                            </Border>
+                        </Button>
+                        <Button x:Name="CNext" Style="{StaticResource IconButton}" Width="56" Height="56" Margin="12,0,0,0" ToolTip="Next (N)">
+                            <Grid Width="50" Height="50">
+                                <Ellipse Fill="#1CFFFFFF" />
+                                <Path Data="{StaticResource IconNext}" Style="{StaticResource IconPath}" Width="18" Height="18" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="CRepeat" Style="{StaticResource IconButton}" Width="56" Height="56" Margin="12,0,0,0" ToolTip="Repeat">
+                            <Grid Width="50" Height="50">
+                                <Ellipse Fill="#1CFFFFFF" />
+                                <Path x:Name="CRepeatIcon" Data="{StaticResource IconRepeat}" Stroke="#C8FFFFFF" StrokeThickness="1.7" Stretch="Uniform" Width="20" Height="20" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                <TextBlock x:Name="CRepeatOne" Text="1" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+
+                    <Button x:Name="CLyricsButton" Style="{StaticResource IconButton}" HorizontalAlignment="Center" Margin="0,22,0,0" ToolTip="Switch lyrics display (L)">
+                        <Border CornerRadius="17" Background="#1FFFFFFF" Padding="16,8">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconLyrics}" Stroke="White" StrokeThickness="1.6" Stretch="Uniform" Width="16" Height="16" StrokeLineJoin="Round" VerticalAlignment="Center" />
+                                <TextBlock x:Name="CLyricsLabel" Margin="9,0,0,0" FontFamily="{StaticResource TextFont}" FontSize="15" FontWeight="SemiBold" Foreground="White" Text="Lyrics" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </Button>
+                </StackPanel>
+
+                <!-- Bottom dock -->
+                <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,34" CornerRadius="24"
+                        Background="#12FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="18,8">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource IconSpeaker}" Fill="#B3FFFFFF" Stretch="Uniform" Width="17" Height="17" VerticalAlignment="Center" />
+                        <c:NeonSlider x:Name="CVolume" Width="170" Height="22" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CVolumeText" Style="{StaticResource Caption}" FontSize="13" Width="42" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <Rectangle Width="1" Height="22" Fill="#26FFFFFF" Margin="8,0,14,0" />
+                        <Button x:Name="CSettingsButton" Style="{StaticResource IconButton}" ToolTip="Settings (Ctrl+Alt+S)">
+                            <Border CornerRadius="14" Background="#1AFFFFFF" Padding="14,6">
+                                <TextBlock FontFamily="{StaticResource TextFont}" FontSize="14" FontWeight="SemiBold" Foreground="White" Text="Settings" />
+                            </Border>
+                        </Button>
+                        <Button x:Name="CHideButton" Style="{StaticResource IconButton}" Margin="10,0,0,0" Width="34" Height="34" ToolTip="Hide to tray (Esc)">
+                            <Path Data="{StaticResource IconHide}" Stroke="#C8FFFFFF" StrokeThickness="1.8" Stretch="Uniform" Width="14" Height="14" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Viewbox>
+
+        <c:NeonFrame x:Name="Frame" />
+
+        <TextBlock x:Name="HintText" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,34"
+                   FontFamily="{StaticResource TextFont}" FontSize="13" Foreground="#55FFFFFF" Opacity="0"
+                   Text="Space play/pause · ←/→ seek · ↑/↓ volume · N/P next/prev · F10 settings · Esc hide" />
+    </Grid>
+</Window>
