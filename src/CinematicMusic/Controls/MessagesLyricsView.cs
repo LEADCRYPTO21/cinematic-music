@@ -202,7 +202,10 @@ public sealed class MessagesLyricsView : Grid
         if (latest != _shownLine)
         {
             var expectedNext = NextRealLine(_shownLine == int.MinValue ? -1 : _shownLine);
-            if (_shownLine != int.MinValue && latest == expectedNext)
+            // Animate only a genuine "next line". Everything else (seek, song restart, the clock
+            // jumping back to 0:00 at a song change before the new lyrics arrive) rebuilds;
+            // latest == -1 means "before the first line" and must never be added as a bubble.
+            if (_shownLine != int.MinValue && latest >= 0 && latest == expectedNext)
                 AddBubble(latest, animate: true);
             else
                 RebuildTo(latest, position);

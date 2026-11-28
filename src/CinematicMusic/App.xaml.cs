@@ -76,7 +76,7 @@ public partial class App : Application
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         // Keep the visualizer alive: log and continue rather than crash mid-song.
-        Log.Error("Unhandled UI exception", e.Exception);
+        Log.Error($"Unhandled UI exception: {e.Exception}");
         e.Handled = true;
     }
 

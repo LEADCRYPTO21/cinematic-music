@@ -230,6 +230,19 @@ public sealed class ThemeManager
 
     private void OnRendering(object? sender, EventArgs e)
     {
+        try
+        {
+            UpdateGlow();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Glow update failed", ex);
+        }
+        RaiseFrame();
+    }
+
+    private void UpdateGlow()
+    {
         var s = _settings;
         var t = (DateTime.UtcNow - _start).TotalSeconds;
         var intensity = s.GlowIntensity * (s.Lighting == LightingPreset.MinimalWhite ? 0.7 : 1.0);
@@ -245,7 +258,34 @@ public sealed class ThemeManager
         _smoothedAudio += (target - _smoothedAudio) * 0.25;
 
         GlowLevel = Math.Clamp(intensity * pulse * (0.82 + _smoothedAudio * 0.45), 0, 1.4);
-        Frame?.Invoke(this, EventArgs.Empty);
+    }
+
+    private DateTime _lastFrameErrorLog;
+
+    /// <summary>
+    /// Calls every per-frame subscriber in isolation. An exception escaping a
+    /// CompositionTarget.Rendering handler can stop WPF from scheduling further frames (the screens
+    /// then only repaint on mouse input), so one failing visual must never break the render loop.
+    /// </summary>
+    private void RaiseFrame()
+    {
+        var handlers = Frame;
+        if (handlers is null) return;
+        foreach (EventHandler handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                if (DateTime.UtcNow - _lastFrameErrorLog > TimeSpan.FromSeconds(5))
+                {
+                    _lastFrameErrorLog = DateTime.UtcNow;
+                    Log.Error($"Frame update failed in {handler.Target?.GetType().Name}: {ex}");
+                }
+            }
+        }
     }
 
     public static Color ToColor(Rgb c) => Color.FromRgb(c.R, c.G, c.B);
