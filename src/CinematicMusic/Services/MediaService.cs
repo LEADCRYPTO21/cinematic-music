@@ -25,6 +25,9 @@ public sealed class MediaService : IDisposable
     private System.Threading.Timer? _poll;
     private int _pollBusy;
     private int _propsEventCounter;
+    private string? _lastSpotifyTitle;
+    private DateTimeOffset _ignoreTimelineUpTo;      // snapshots at/before this belong to the previous song
+    private DateTimeOffset _lastTimelineStamp;
     private readonly Dictionary<string, GsmtcSession> _watched = new(StringComparer.OrdinalIgnoreCase);
     private GsmtcManager? _manager;
     private GsmtcSession? _session;
@@ -318,9 +321,11 @@ public sealed class MediaService : IDisposable
     private void OnPollTick()
     {
         if (Interlocked.Exchange(ref _pollBusy, 1) == 1) return; // previous poll still running
+        string? spotifyTitle = null;
+        try { spotifyTitle = SpotifyWindow.GetNowPlayingTitle(); } catch { }
         _ui.BeginInvoke(DispatcherPriority.Normal, new Action(async () =>
         {
-            try { await PollAsync(); }
+            try { await PollAsync(spotifyTitle); }
             catch (Exception ex) { Log.Error("Poll failed", ex); }
             finally { Interlocked.Exchange(ref _pollBusy, 0); }
         }));
@@ -332,12 +337,25 @@ public sealed class MediaService : IDisposable
             if (Same(sender, _session)) RefreshTimeline();
         });
 
-    private async Task PollAsync()
+    private async Task PollAsync(string? spotifyTitle)
     {
         if (_manager is null) return;
+
+        // Spotify's window title changes the instant a new song starts; use it as a trigger.
+        var spotifyChanged = spotifyTitle != null && spotifyTitle != _lastSpotifyTitle;
+        if (spotifyTitle != _lastSpotifyTitle)
+        {
+            if (spotifyTitle != null) Log.Info($"Spotify window: {spotifyTitle}");
+            _lastSpotifyTitle = spotifyTitle;
+        }
+
         // Events are not 100 % reliable across apps; a light poll keeps everything honest.
         await SelectSessionAsync();
-        if (_session is null) return;
+        if (_session is null)
+        {
+            if (spotifyChanged) ApplySpotifyFallback(spotifyTitle!);
+            return;
+        }
         RefreshPlaybackInfo();
         RefreshTimeline();
 
@@ -345,7 +363,52 @@ public sealed class MediaService : IDisposable
         // when a song ends and the next one starts by itself): check the actual song every second.
         var retryArtwork = !Track.IsEmpty && Artwork is null && DateTime.UtcNow - _lastArtworkRetry > TimeSpan.FromSeconds(3);
         if (retryArtwork) _lastArtworkRetry = DateTime.UtcNow;
-        await RefreshPropertiesAsync(forceArtwork: retryArtwork);
+        await RefreshPropertiesAsync(forceArtwork: retryArtwork || spotifyChanged, fresh: spotifyChanged);
+
+        if (spotifyChanged)
+        {
+            // The media session sometimes lags behind (or keeps serving the old song): if it still
+            // disagrees with Spotify's own window, trust Spotify and keep re-checking the session.
+            if (IsSpotifySession && !MatchesSpotifyTitle(Track, spotifyTitle!)) ApplySpotifyFallback(spotifyTitle!);
+            foreach (var delay in new[] { 800, 2000, 4500 })
+            {
+                _ = Task.Delay(delay).ContinueWith(_ => _ui.BeginInvoke(DispatcherPriority.Normal, new Action(async () =>
+                {
+                    if (_lastSpotifyTitle == spotifyTitle) await RefreshPropertiesAsync(forceArtwork: true, fresh: true);
+                })), TaskScheduler.Default);
+            }
+        }
+    }
+
+    private bool IsSpotifySession =>
+        _session is null || TrackInfo.FriendlyAppName(SafeId(_session)) == "Spotify";
+
+    private static bool MatchesSpotifyTitle(TrackInfo track, string windowTitle)
+    {
+        if (track.IsEmpty) return false;
+        var (_, title) = SpotifyWindow.Split(windowTitle);
+        return Core.Lyrics.TrackQueryNormalizer.Similarity(track.Title, title) >= 0.8;
+    }
+
+    /// <summary>Show the song from Spotify's window title right away; the session fills in art/album later.</summary>
+    private void ApplySpotifyFallback(string windowTitle)
+    {
+        var (artist, title) = SpotifyWindow.Split(windowTitle);
+        var track = new TrackInfo(title, artist, string.Empty, TimeSpan.Zero, _session is null ? "Spotify.exe" : SafeId(_session));
+        if (track.Identity == Track.Identity) return;
+        Log.Info($"Track (from Spotify window, media session lagging): {artist} - {title}");
+
+        // The new song just started: restart the clock and ignore stale timeline snapshots of the
+        // previous song until the session reports a fresh one.
+        var now = DateTimeOffset.Now;
+        _ignoreTimelineUpTo = _lastTimelineStamp;
+        Clock.Duration = TimeSpan.Zero;
+        // We notice the title within ~1 s (0.5 s on average) of the song starting.
+        Clock.Reset(TimeSpan.FromMilliseconds(500), now, playing: true);
+        IsPlaying = true;
+        SetTrack(track);
+        SetArtwork(null, null);
+        PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // ------------------------------------------------------------------ state refresh
@@ -354,12 +417,27 @@ public sealed class MediaService : IDisposable
     /// Reads title/artist/album; raises TrackChanged when the song changed. Artwork is reloaded only
     /// on a song change or when <paramref name="forceArtwork"/> (so polling doesn't flicker the cover).
     /// </summary>
-    private async Task RefreshPropertiesAsync(bool forceArtwork)
+    private async Task RefreshPropertiesAsync(bool forceArtwork, bool fresh = false)
     {
         var session = _session;
         if (session is null) return;
+        var manager = _manager;
         GlobalSystemMediaTransportControlsSessionMediaProperties? props;
-        try { props = await Task.Run(async () => await session.TryGetMediaPropertiesAsync()); }
+        try
+        {
+            props = await Task.Run(async () =>
+            {
+                // "fresh": ask the manager for a new session object instead of reusing ours, in case
+                // the long-lived one is serving cached data.
+                var source = session;
+                if (fresh && manager != null)
+                {
+                    var id = SafeId(session);
+                    source = manager.GetSessions().FirstOrDefault(x => string.Equals(SafeId(x), id, StringComparison.OrdinalIgnoreCase)) ?? session;
+                }
+                return await source.TryGetMediaPropertiesAsync();
+            });
+        }
         catch (Exception ex)
         {
             Log.Error("Reading media properties failed", ex);
@@ -374,7 +452,18 @@ public sealed class MediaService : IDisposable
         // Some apps briefly report an empty title between songs; don't treat that as "stopped".
         if (track.IsEmpty && !Track.IsEmpty && IsPlaying) return;
 
+        // While Spotify's window says a different song, don't let a stale session snapshot win.
+        if (IsSpotifySession && _lastSpotifyTitle != null && !MatchesSpotifyTitle(track, _lastSpotifyTitle) && MatchesSpotifyTitle(Track, _lastSpotifyTitle))
+            return;
+
         var changed = track.Identity != Track.Identity;
+        if (!changed && !track.IsEmpty && (track.Album != Track.Album))
+        {
+            // Same song, more details (e.g. album arrived after a Spotify-title fallback).
+            Track = track with { Duration = Clock.Duration };
+            TrackChanged?.Invoke(this, EventArgs.Empty);
+            forceArtwork |= Artwork is null;
+        }
         if (changed)
         {
             Log.Info($"Track: {track.Artist} - {track.Title}");
@@ -460,6 +549,10 @@ public sealed class MediaService : IDisposable
         }
         catch { return; }
         if (tl is null) return;
+
+        // Snapshot from before a song change we detected ourselves: belongs to the previous song.
+        if (_ignoreTimelineUpTo != default && tl.LastUpdatedTime <= _ignoreTimelineUpTo) return;
+        _lastTimelineStamp = tl.LastUpdatedTime;
 
         var duration = tl.EndTime - tl.StartTime;
         var hasTimeline = duration > TimeSpan.Zero;

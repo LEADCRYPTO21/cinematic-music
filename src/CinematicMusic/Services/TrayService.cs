@@ -11,6 +11,9 @@ public sealed class TrayService : IDisposable
     private readonly WinForms.NotifyIcon _icon;
     private readonly WinForms.ToolStripMenuItem _nowPlaying;
     private readonly WinForms.ToolStripMenuItem _toggleItem;
+    private readonly WinForms.ToolStripMenuItem _settingsItem;
+    private string _toggleHotkey = "Ctrl+Alt+M";
+    private bool _visible;
 
     public TrayService()
     {
@@ -30,7 +33,8 @@ public sealed class TrayService : IDisposable
         menu.Items.Add(new WinForms.ToolStripMenuItem("Next track", null, (_, _) => Next?.Invoke(this, EventArgs.Empty)));
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add(new WinForms.ToolStripMenuItem("Load lyrics file (.lrc)…", null, (_, _) => LoadLrc?.Invoke(this, EventArgs.Empty)));
-        menu.Items.Add(new WinForms.ToolStripMenuItem("Settings…  (Ctrl+Alt+S)", null, (_, _) => OpenSettings?.Invoke(this, EventArgs.Empty)));
+        _settingsItem = new WinForms.ToolStripMenuItem("Settings…", null, (_, _) => OpenSettings?.Invoke(this, EventArgs.Empty));
+        menu.Items.Add(_settingsItem);
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add(new WinForms.ToolStripMenuItem("Exit", null, (_, _) => Exit?.Invoke(this, EventArgs.Empty)));
 
@@ -54,7 +58,18 @@ public sealed class TrayService : IDisposable
     public event EventHandler? OpenSettings;
     public event EventHandler? Exit;
 
-    public void SetDisplaysVisible(bool visible) => _toggleItem.Text = visible ? "Hide displays  (Ctrl+Alt+M)" : "Show displays  (Ctrl+Alt+M)";
+    public void SetDisplaysVisible(bool visible)
+    {
+        _visible = visible;
+        _toggleItem.Text = $"{(visible ? "Hide" : "Show")} displays  ({_toggleHotkey})";
+    }
+
+    public void SetHotkeys(string settings, string toggle)
+    {
+        _toggleHotkey = toggle;
+        _settingsItem.Text = $"Settings…  ({settings})";
+        SetDisplaysVisible(_visible);
+    }
 
     public void SetNowPlaying(string title, string artist)
     {

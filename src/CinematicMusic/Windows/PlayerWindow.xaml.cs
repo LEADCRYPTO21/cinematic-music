@@ -176,7 +176,13 @@ public partial class PlayerWindow : Window
     private void OnTrackChanged(object? sender, EventArgs e)
     {
         var track = _app.Media.Track;
-        if (track.Identity == _lastTrackIdentity) return;
+        if (track.Identity == _lastTrackIdentity)
+        {
+            // Same song, details filled in later (album).
+            AlbumText.Text = track.Album;
+            AlbumText.Visibility = string.IsNullOrWhiteSpace(track.Album) ? Visibility.Collapsed : Visibility.Visible;
+            return;
+        }
         _lastTrackIdentity = track.Identity;
 
         if (track.IsEmpty)

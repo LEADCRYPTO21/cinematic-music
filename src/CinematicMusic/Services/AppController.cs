@@ -99,12 +99,10 @@ public sealed class AppController : IDisposable
         _tray.Exit += (_, _) => Exit();
 
         _hotkeys = new HotkeyService();
-        var failed = new List<string>();
-        if (!_hotkeys.Register(ModifierKeys.Control | ModifierKeys.Alt, Key.S, OpenSettings)) failed.Add("Ctrl+Alt+S");
-        if (!_hotkeys.Register(ModifierKeys.Control | ModifierKeys.Alt, Key.M, ToggleDisplays)) failed.Add("Ctrl+Alt+M");
-        if (failed.Count > 0)
-            _tray.ShowBalloon("Shortcut unavailable",
-                $"{string.Join(" and ", failed)} is already used by another app. Use the tray icon or launch Cinematic Music again to bring the displays back.");
+        // If another program already owns a shortcut, quietly use the next free alternative (no popups).
+        SettingsHotkey = RegisterFirstFree(OpenSettings, Key.S) ?? "(tray menu)";
+        ToggleHotkey = RegisterFirstFree(ToggleDisplays, Key.M) ?? "(tray icon)";
+        _tray.SetHotkeys(SettingsHotkey, ToggleHotkey);
 
         Monitors.MonitorsChanged += (_, _) =>
         {
@@ -128,10 +126,25 @@ public sealed class AppController : IDisposable
         var startHidden = launchedAtStartup || Settings.StartInTray;
         if (!startHidden || (Media.IsPlaying && Settings.AutoShowOnPlayback))
             ShowDisplays(activate: !launchedAtStartup);
-        else
-            _tray.ShowBalloon("Cinematic Music", "Running in the tray. Displays appear when music starts · Ctrl+Alt+M to toggle.");
 
         Log.Info("Started");
+    }
+
+    /// <summary>The global shortcuts actually in use (alternatives when the defaults are taken).</summary>
+    public string SettingsHotkey { get; private set; } = "Ctrl+Alt+S";
+    public string ToggleHotkey { get; private set; } = "Ctrl+Alt+M";
+
+    private string? RegisterFirstFree(Action action, Key key)
+    {
+        var candidates = new (ModifierKeys Mods, string Label)[]
+        {
+            (ModifierKeys.Control | ModifierKeys.Alt, "Ctrl+Alt+"),
+            (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, "Ctrl+Alt+Shift+"),
+            (ModifierKeys.Windows | ModifierKeys.Alt, "Win+Alt+"),
+        };
+        foreach (var (mods, label) in candidates)
+            if (_hotkeys!.Register(mods, key, action)) return label + key;
+        return null;
     }
 
     // ------------------------------------------------------------------ displays
@@ -186,7 +199,7 @@ public sealed class AppController : IDisposable
         {
             _hideTipShown = true;
             _tray?.ShowBalloon("Still running in the tray",
-                "Press Ctrl+Alt+M, click the tray icon (look under ^ in the taskbar) or open Cinematic Music again to bring the displays back.");
+                $"Press {ToggleHotkey}, click the tray icon (look under ^ in the taskbar) or open Cinematic Music again to bring the displays back.");
         }
     }
 

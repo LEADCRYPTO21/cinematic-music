@@ -189,6 +189,7 @@ The only network traffic is to `lrclib.net`, sending the song title, artist, alb
 |---|---|---|
 | **No lyrics for some songs** | LRCLIB is community-run; Spotify's and Apple's lyrics are DRM/licensed and not used | Shows "Lyrics unavailable". Press Ctrl+O to load any `.lrc` file, and it's remembered for that song. |
 | **Word-by-word timing** is rare | Most LRCLIB lyrics are line-synced | Word sweep is estimated from line timing (toggle in Settings). Enhanced LRC files with `<mm:ss.xx>` word tags are used exactly. |
+| **The Windows media session can lag** behind Spotify (e.g. when the next song starts by itself) | It's a Windows service; some apps update it late | The app also watches Spotify's own window title ("Artist - Song") and switches songs the moment Spotify does, then fills in artwork when Windows catches up. |
 | **Seeking may be disabled** for some apps | The app must allow it via GSMTC. Browsers and Spotify usually do, but some players don't. | The seek bar is greyed out with a tooltip. Keyboard seek is ignored. |
 | **No position from some apps** | A few players publish no timeline | Position is estimated from when the song started (pause-aware), so lyrics still roughly follow. |
 | **Volume isn't part of GSMTC** | Windows media controls have no volume API | Uses the app's own Windows mixer volume when it can be matched, otherwise the system volume. The tooltip shows which. |
@@ -204,7 +205,7 @@ The only network traffic is to `lrclib.net`, sending the song title, artist, alb
 - **Nothing is detected:** make sure the song appears in the Windows media flyout (press a volume key, or use Quick Settings). If Windows doesn't see it, no app can. Restart the music app if it was started before Windows finished signing in.
 - **The displays are on the wrong monitors:** use Ctrl+Alt+S → Displays. Assignments are stored by Windows display name (`\\.\DISPLAY2`). If Windows renumbers your displays after a driver update, choose them again.
 - **The taskbar shows over the player:** enable *Keep displays above other windows*.
-- **A hotkey does nothing:** another app may already own Ctrl+Alt+S or Ctrl+Alt+M. Cinematic Music shows a notification at startup if so, and the log says which one failed. You can always bring the displays back by clicking the tray icon or double-clicking `CinematicMusic.exe` again.
+- **A hotkey does nothing:** if another app already owns Ctrl+Alt+S or Ctrl+Alt+M, Cinematic Music silently uses Ctrl+Alt+Shift+(S/M) or Win+Alt+(S/M) instead. The tray menu and Settings → Keyboard shortcuts show the ones in use. You can always bring the displays back by clicking the tray icon or double-clicking `CinematicMusic.exe` again.
 - **"It closed when I pressed Esc":** Esc only hides the displays; the app stays in the tray. Windows 11 hides new tray icons under the **^** arrow. Drag it onto the taskbar to keep it visible.
 - **Something looks wrong:** Settings → *Open log*, and check `app.log`.
 

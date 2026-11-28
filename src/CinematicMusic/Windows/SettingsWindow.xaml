@@ -158,9 +158,9 @@
                     <TextBlock Grid.Row="4" Style="{StaticResource Label}" x:Name="OffsetLabel" Text="Global timing" />
                     <Slider x:Name="OffsetSlider" Grid.Row="4" Grid.Column="1" Minimum="-2000" Maximum="2000" TickFrequency="50" IsSnapToTickEnabled="True" Margin="0,6"
                             ToolTip="Positive values show lyrics earlier (useful for Bluetooth audio latency)" />
-                    <TextBlock Grid.Row="5" Style="{StaticResource Label}" x:Name="LeadLabel" Text="Messages timing" />
+                    <TextBlock Grid.Row="5" Style="{StaticResource Label}" x:Name="LeadLabel" Text="Lyrics timing" />
                     <Slider x:Name="LeadSlider" Grid.Row="5" Grid.Column="1" Minimum="-300" Maximum="800" TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,6"
-                            ToolTip="How early text bubbles and words start animating. Increase if bubbles feel late, decrease if early." />
+                            ToolTip="How early lyric animations start, in every display style. Increase if lyrics feel late, decrease if early." />
                 </Grid>
                 <CheckBox x:Name="EstimateBox" Content="Animate word highlighting for line-synced lyrics (estimated)" />
                 <TextBlock Style="{StaticResource Note}" Margin="28,0,0,4" Text="Exact word timing is used automatically when the lyrics provide it (enhanced LRC)." />

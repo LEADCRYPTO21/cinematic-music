@@ -10,8 +10,11 @@ public sealed record TrackInfo(
 {
     public bool IsEmpty => string.IsNullOrWhiteSpace(Title);
 
-    /// <summary>Identity used to detect song changes (duration excluded: some apps report it late).</summary>
-    public string Identity => $"{Title}\u001f{Artist}\u001f{Album}".ToLowerInvariant();
+    /// <summary>
+    /// Identity used to detect song changes. Title + artist only: duration and album can arrive
+    /// late or differ between sources (media session vs. Spotify's window title).
+    /// </summary>
+    public string Identity => $"{Title}\u001f{Artist}".ToLowerInvariant();
 
     public static TrackInfo Empty { get; } = new(string.Empty, string.Empty, string.Empty, TimeSpan.Zero, string.Empty);
 

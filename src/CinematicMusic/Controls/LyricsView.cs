@@ -75,6 +75,12 @@ public sealed class LyricsView : Grid
     public double Scale { get; private set; } = 1.0;
     public bool EstimateWords { get; private set; } = true;
 
+    /// <summary>
+    /// Line changes are triggered this much early: the glide/brighten animation then completes
+    /// on the beat instead of trailing it. (Shared "Lyrics timing" setting with Messages mode.)
+    /// </summary>
+    public TimeSpan Lead { get; private set; } = TimeSpan.FromMilliseconds(150);
+
     public bool HasLyrics => _doc is { IsEmpty: false, IsInstrumental: false };
 
     public void Configure(AppSettings s)
@@ -87,6 +93,7 @@ public sealed class LyricsView : Grid
         LyricsFont = font;
         Scale = Math.Clamp(s.LyricsScale, 0.5, 2.0);
         EstimateWords = s.EstimateWordTiming;
+        Lead = TimeSpan.FromMilliseconds(Math.Clamp(s.MessagesLeadMs, -1000, 2000));
         if (changed) Rebuild(animate: false);
     }
 
@@ -145,7 +152,7 @@ public sealed class LyricsView : Grid
         int active;
         if (_doc.IsSynced)
         {
-            active = _doc.FindLineIndex(position);
+            active = _doc.FindLineIndex(position + Lead);
         }
         else
         {
@@ -161,8 +168,9 @@ public sealed class LyricsView : Grid
             OnActiveChanged(previous, active);
         }
 
+        // The word sweep has no animation delay of its own, so it only gets a small share of the lead.
         if (_doc.IsSynced && active >= 0 && active < _lines.Count)
-            _lines[active].UpdateProgress(position);
+            _lines[active].UpdateProgress(position + TimeSpan.FromMilliseconds(Math.Min(Lead.TotalMilliseconds, 60)));
     }
 
     // ------------------------------------------------------------------ building

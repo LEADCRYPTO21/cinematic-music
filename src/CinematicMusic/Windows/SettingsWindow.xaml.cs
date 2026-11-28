@@ -135,8 +135,8 @@ public partial class SettingsWindow : Window
 
         ShortcutsText.Text = string.Join(Environment.NewLine, new[]
         {
-            "Ctrl+Alt+S     Open settings (anywhere)",
-            "Ctrl+Alt+M     Show / hide displays (anywhere)",
+            $"{_app.SettingsHotkey,-15}Open settings (anywhere)",
+            $"{_app.ToggleHotkey,-15}Show / hide displays (anywhere)",
             "Space          Play / pause",
             "N / P          Next / previous track",
             "← / →          Seek 5 s   (Shift: 15 s)",
@@ -285,7 +285,7 @@ public partial class SettingsWindow : Window
     private void UpdateOffsetLabel()
     {
         var lead = (int)LeadSlider.Value;
-        LeadLabel.Text = $"Messages timing ({(lead > 0 ? "+" : "")}{lead} ms)";
+        LeadLabel.Text = $"Lyrics timing ({(lead > 0 ? "+" : "")}{lead} ms)";
         var ms = (int)OffsetSlider.Value;
         OffsetLabel.Text = ms == 0 ? "Global timing" : $"Global timing ({(ms > 0 ? "+" : "")}{ms} ms)";
     }
