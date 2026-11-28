@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
+using CinematicMusic.Controls;
 using CinematicMusic.Core.Lyrics;
 using CinematicMusic.Core.Settings;
 using CinematicMusic.Windows;
@@ -28,8 +29,10 @@ public sealed class AppController : IDisposable
     private readonly AudioLevelMonitor _audio = new();
     private HotkeyService? _hotkeys;
     private TrayService? _tray;
-    private PlayerWindow? _player;
-    private LyricsWindow? _lyricsWindow;
+    private PlayerPanel? _playerPanel;
+    private LyricsPanel? _lyricsPanel;
+    private DisplayWindow? _hostA;   // player (two screens) or everything (one screen)
+    private DisplayWindow? _hostB;   // lyrics (two screens)
     private SettingsWindow? _settingsWindow;
     private CancellationTokenSource? _lyricsCts;
     private string _lyricsTrackIdentity = "\0";
@@ -176,8 +179,8 @@ public sealed class AppController : IDisposable
     public void HideDisplays()
     {
         _displaysVisible = false;
-        _player?.Hide();
-        _lyricsWindow?.Hide();
+        _hostA?.Hide();
+        _hostB?.Hide();
         ThemeManager.Instance.SetActive(false);
         _tray?.SetDisplaysVisible(false);
     }
@@ -203,74 +206,131 @@ public sealed class AppController : IDisposable
         }
     }
 
-    /// <summary>Creates/places windows according to the monitor assignment.</summary>
+    /// <summary>True while everything is shown in one window/screen.</summary>
+    public bool IsOneScreen { get; private set; }
+
+    /// <summary>
+    /// Places the player and lyrics. Two screens: one fullscreen window per monitor.
+    /// One screen (single monitor, chosen in settings, or both assigned to the same monitor):
+    /// one window, fullscreen or movable/resizable, showing both panels or just one.
+    /// </summary>
     public void ArrangeDisplays(bool activate)
     {
         Monitors.Refresh();
-        var (playerMon, lyricsMon) = Monitors.Resolve(Settings);
-        Log.Info($"Arrange: player={playerMon?.DeviceName ?? "off"} lyrics={lyricsMon?.DeviceName ?? "off"}");
+        var mons = Monitors.Monitors;
+        if (mons.Count == 0) return;
+        var s = Settings;
+        _playerPanel ??= new PlayerPanel(this);
+        _lyricsPanel ??= new LyricsPanel(this);
 
-        var shared = playerMon != null && lyricsMon != null && playerMon.DeviceName == lyricsMon.DeviceName;
+        var (playerMon, lyricsMon) = Monitors.Resolve(s);
+        var sameMonitor = playerMon != null && lyricsMon != null && playerMon.DeviceName == lyricsMon.DeviceName;
+        var oneScreen = s.ScreenMode == ScreenMode.OneScreen ||
+                        (s.ScreenMode == ScreenMode.Auto && mons.Count == 1) ||
+                        sameMonitor;
+        IsOneScreen = oneScreen;
 
-        if (playerMon is null)
+        if (oneScreen)
         {
-            _player?.Hide();
+            _hostB?.Hide();
+            var monitor = mons.FirstOrDefault(m => string.Equals(m.DeviceName, s.OneScreenMonitor, StringComparison.OrdinalIgnoreCase))
+                          ?? (sameMonitor ? playerMon : null)
+                          ?? mons.FirstOrDefault(m => m.IsPrimary) ?? mons[0];
+            _hostA ??= CreateHost();
+            _hostA.SetPanels(_playerPanel, _lyricsPanel, s.OneScreenView, oneScreen: true);
+            if (s.OneScreenWindowed) _hostA.ShowWindowed(WindowBoundsFor(monitor), activate);
+            else _hostA.ShowFullscreen(monitor.Bounds, activate);
+            _hostA.ApplySettings();
+            Log.Info($"Arrange: one screen on {monitor.DeviceName}, view={s.OneScreenView}, {(s.OneScreenWindowed ? "window" : "fullscreen")}");
         }
         else
         {
-            _player ??= CreateWindow(() => new PlayerWindow(this));
-            _player.Compact = shared;
-            var bounds = playerMon.Bounds;
-            if (shared)
+            Log.Info($"Arrange: player={playerMon?.DeviceName ?? "off"} lyrics={lyricsMon?.DeviceName ?? "off"}");
+            if (playerMon is null)
             {
-                // Same monitor: player on the left 38 %, lyrics on the right.
-                var w = (int)(bounds.Width * 0.38);
-                bounds = new Int32Rect(bounds.X, bounds.Y, w, bounds.Height);
+                _hostA?.Hide();
             }
-            ShowOn(_player, bounds, activate && lyricsMon is null);
-            _player.ApplySettings();
+            else
+            {
+                _hostA ??= CreateHost();
+                _hostA.SetPanels(_playerPanel, null, OneScreenView.Both, oneScreen: false);
+                _hostA.ShowFullscreen(playerMon.Bounds, activate && lyricsMon is null);
+                _hostA.ApplySettings();
+            }
+
+            if (lyricsMon is null)
+            {
+                _hostB?.Hide();
+            }
+            else
+            {
+                _hostB ??= CreateHost();
+                _hostB.SetPanels(null, _lyricsPanel, OneScreenView.Both, oneScreen: false);
+                _hostB.ShowFullscreen(lyricsMon.Bounds, activate);
+                _hostB.ApplySettings();
+            }
         }
 
-        if (lyricsMon is null)
-        {
-            _lyricsWindow?.Hide();
-        }
-        else
-        {
-            _lyricsWindow ??= CreateWindow(() => new LyricsWindow(this));
-            _lyricsWindow.Compact = shared;
-            var bounds = lyricsMon.Bounds;
-            if (shared)
-            {
-                var w = (int)(bounds.Width * 0.38);
-                bounds = new Int32Rect(bounds.X + w, bounds.Y, bounds.Width - w, bounds.Height);
-            }
-            ShowOn(_lyricsWindow, bounds, activate);
-            _lyricsWindow.ApplySettings();
-        }
-
-        ThemeManager.Instance.SetActive(_displaysVisible && (playerMon != null || lyricsMon != null));
+        ThemeManager.Instance.SetActive(_displaysVisible);
     }
 
-    private T CreateWindow<T>(Func<T> factory) where T : Window
+    private DisplayWindow CreateHost()
     {
-        var w = factory();
+        var w = new DisplayWindow(this);
         w.SourceInitialized += (_, _) => WindowPlacement.HookDisplayChange(w, Monitors.NotifyDisplayChange);
         return w;
     }
 
-    private static void ShowOn(Window window, Int32Rect bounds, bool activate)
+    /// <summary>Saved window rectangle if it is still on a connected monitor, else 72 % of the monitor, centered.</summary>
+    private Int32Rect WindowBoundsFor(MonitorInfo monitor)
     {
-        window.ShowActivated = activate;
-        window.WindowStartupLocation = WindowStartupLocation.Manual;
-        WindowPlacement.Place(window, bounds); // before Show to avoid a flash on the wrong monitor
-        if (!window.IsVisible) window.Show();
-        WindowPlacement.Place(window, bounds);
-        if (activate)
+        var parts = Settings.OneScreenWindowBounds.Split(',');
+        if (parts.Length == 4 && parts.All(p => int.TryParse(p, out _)))
         {
-            window.Activate();
-            window.Focus();
+            var r = new Int32Rect(int.Parse(parts[0]), int.Parse(parts[1]), int.Parse(parts[2]), int.Parse(parts[3]));
+            var visible = Monitors.Monitors.Any(m =>
+            {
+                var w = Math.Min(r.X + r.Width, m.Bounds.X + m.Bounds.Width) - Math.Max(r.X, m.Bounds.X);
+                var h = Math.Min(r.Y + r.Height, m.Bounds.Y + m.Bounds.Height) - Math.Max(r.Y, m.Bounds.Y);
+                return w >= 160 && h >= 120;
+            });
+            if (visible && r.Width >= 300 && r.Height >= 200) return r;
         }
+        var b = monitor.Bounds;
+        var width = (int)(b.Width * 0.72);
+        var height = (int)(b.Height * 0.72);
+        return new Int32Rect(b.X + (b.Width - width) / 2, b.Y + (b.Height - height) / 2, width, height);
+    }
+
+    /// <summary>Called by the one-screen window after the user moves/resizes it.</summary>
+    public void RememberWindowBounds(Int32Rect r)
+    {
+        Settings.OneScreenWindowBounds = $"{r.X},{r.Y},{r.Width},{r.Height}";
+        _saveDebounce.Stop();
+        _saveDebounce.Start();
+    }
+
+    public void SetOneScreenView(OneScreenView view)
+    {
+        var s = Settings.Clone();
+        s.OneScreenView = view;
+        ApplySettings(s);
+    }
+
+    /// <summary>Tab: Player + Lyrics → Lyrics → Player → …</summary>
+    public void CycleOneScreenView() => SetOneScreenView(Settings.OneScreenView switch
+    {
+        OneScreenView.Both => OneScreenView.Lyrics,
+        OneScreenView.Lyrics => OneScreenView.Player,
+        _ => OneScreenView.Both,
+    });
+
+    /// <summary>F11 / double-click: window ⇄ fullscreen.</summary>
+    public void ToggleOneScreenWindowed()
+    {
+        var s = Settings.Clone();
+        s.OneScreenWindowed = !s.OneScreenWindowed;
+        ApplySettings(s);
     }
 
     // ------------------------------------------------------------------ media reactions
@@ -448,7 +508,7 @@ public sealed class AppController : IDisposable
         Toast("Lyrics cache cleared");
     }
 
-    private void Toast(string text) => _lyricsWindow?.ShowToast(text);
+    private void Toast(string text) => _lyricsPanel?.ShowToast(text);
 
     // ------------------------------------------------------------------ settings
 
@@ -475,14 +535,16 @@ public sealed class AppController : IDisposable
         Media.PreferredSource = updated.PreferredSource;
         if (old.LaunchWithWindows != updated.LaunchWithWindows) StartupService.SetEnabled(updated.LaunchWithWindows);
 
-        if (old.PlayerMonitor != updated.PlayerMonitor || old.LyricsMonitor != updated.LyricsMonitor)
+        if (old.PlayerMonitor != updated.PlayerMonitor || old.LyricsMonitor != updated.LyricsMonitor ||
+            old.ScreenMode != updated.ScreenMode || old.OneScreenView != updated.OneScreenView ||
+            old.OneScreenWindowed != updated.OneScreenWindowed || old.OneScreenMonitor != updated.OneScreenMonitor)
         {
             if (_displaysVisible) ArrangeDisplays(activate: false);
         }
         else
         {
-            _player?.ApplySettings();
-            _lyricsWindow?.ApplySettings();
+            _hostA?.ApplySettings();
+            _hostB?.ApplySettings();
         }
 
         _saveDebounce.Stop();
@@ -514,9 +576,9 @@ public sealed class AppController : IDisposable
 
     public void ChangeVolume(double delta)
     {
-        if (_player is { IsVisible: true })
+        if (_playerPanel is { IsVisible: true })
         {
-            _player.SetVolume(_player.CurrentVolume + delta);
+            _playerPanel.SetVolume(_playerPanel.CurrentVolume + delta);
         }
         else
         {
@@ -528,8 +590,11 @@ public sealed class AppController : IDisposable
 
     // ------------------------------------------------------------------ lifetime
 
+    public bool IsExiting { get; private set; }
+
     public void Exit()
     {
+        IsExiting = true;
         try { _store.Save(Settings); } catch { }
         Dispose();
         Application.Current.Shutdown();
@@ -546,8 +611,8 @@ public sealed class AppController : IDisposable
         Media.Dispose();
         Volume.Dispose();
         Monitors.Dispose();
-        _player?.Close();
-        _lyricsWindow?.Close();
+        _hostA?.Close();
+        _hostB?.Close();
         _settingsWindow?.Close();
     }
 }

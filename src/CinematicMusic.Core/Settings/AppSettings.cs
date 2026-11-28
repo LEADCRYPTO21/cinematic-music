@@ -32,6 +32,22 @@ public enum PlayerLayout
     Large,
 }
 
+public enum ScreenMode
+{
+    /// <summary>One screen when a single monitor is connected, two screens otherwise.</summary>
+    Auto,
+    TwoScreens,
+    OneScreen,
+}
+
+public enum OneScreenView
+{
+    /// <summary>Player and lyrics side by side (stacked on tall screens/windows).</summary>
+    Both,
+    Lyrics,
+    Player,
+}
+
 public enum LyricsAlignment
 {
     Center,
@@ -52,6 +68,16 @@ public sealed class AppSettings
     public int SettingsVersion { get; set; } = CurrentVersion;
 
     public PlayerLayout PlayerLayout { get; set; } = PlayerLayout.Compact;
+
+    // One-screen mode (for single-monitor setups)
+    public ScreenMode ScreenMode { get; set; } = ScreenMode.Auto;
+    public OneScreenView OneScreenView { get; set; } = OneScreenView.Both;
+    /// <summary>True = movable/resizable window; false = fullscreen.</summary>
+    public bool OneScreenWindowed { get; set; } = true;
+    /// <summary>Monitor for one-screen fullscreen ("" = primary).</summary>
+    public string OneScreenMonitor { get; set; } = string.Empty;
+    /// <summary>Last window rectangle in physical pixels "x,y,w,h" ("" = default size).</summary>
+    public string OneScreenWindowBounds { get; set; } = string.Empty;
 
     // Displays — monitor ids are GDI device names (e.g. \\.\DISPLAY2), "" = automatic, "off" = disabled.
     public string PlayerMonitor { get; set; } = MonitorAssignment.Automatic;

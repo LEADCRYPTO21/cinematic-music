@@ -1,10 +1,8 @@
-<Window x:Class="CinematicMusic.Windows.PlayerWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:c="clr-namespace:CinematicMusic.Controls"
-        Title="Cinematic Music — Player"
-        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
-        Background="Black" UseLayoutRounding="True">
+<UserControl x:Class="CinematicMusic.Controls.PlayerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:CinematicMusic.Controls"
+             Background="Black" UseLayoutRounding="True">
     <Grid x:Name="Root" Background="Black">
         <c:AmbientBackdrop x:Name="Backdrop" />
 
@@ -208,4 +206,4 @@
                    FontFamily="{StaticResource TextFont}" FontSize="13" Foreground="#55FFFFFF" Opacity="0"
                    Text="Space play/pause · ←/→ seek · ↑/↓ volume · N/P next/prev · F10 settings · Esc hide" />
     </Grid>
-</Window>
+</UserControl>

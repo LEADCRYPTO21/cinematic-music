@@ -72,6 +72,27 @@
                     <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Lyrics on" />
                     <ComboBox x:Name="LyricsMonitorBox" Grid.Row="1" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
                 </Grid>
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Label}" Text="Screens" />
+                    <ComboBox x:Name="ScreenModeBox" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="One-screen view" />
+                    <ComboBox x:Name="OneViewBox" Grid.Row="1" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="One-screen as" />
+                    <ComboBox x:Name="OneWindowBox" Grid.Row="2" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                    <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="One-screen monitor" />
+                    <ComboBox x:Name="OneMonitorBox" Grid.Row="3" Grid.Column="1" DisplayMemberPath="Label" Margin="0,4" />
+                </Grid>
+                <TextBlock Style="{StaticResource Note}" Text="One-screen mode shows everything in a single window, ideal with one monitor. In it: Tab switches Player + Lyrics / Lyrics / Player, F11 or double-click toggles window ⇄ fullscreen, drag anywhere to move the window, drag its edges to resize. Move the mouse to show the on-screen switcher." />
                 <TextBlock Style="{StaticResource Note}" Text="Choosing the same monitor for both shows a split layout. Assignments are remembered; if a monitor is disconnected the app falls back automatically and restores your layout when it is reconnected." />
                 <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
                     <Button x:Name="IdentifyButton" Content="Identify monitors" Padding="14,6" />

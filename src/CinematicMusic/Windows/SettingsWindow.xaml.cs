@@ -66,6 +66,27 @@ public partial class SettingsWindow : Window
         var s = _app.Settings;
 
         RefreshMonitorsCore();
+        ScreenModeBox.ItemsSource = new List<Item>
+        {
+            new("Automatic — one screen when only one monitor is connected", ScreenMode.Auto),
+            new("Two screens — player and lyrics on separate monitors", ScreenMode.TwoScreens),
+            new("One screen — everything in one window", ScreenMode.OneScreen),
+        };
+        Select(ScreenModeBox, s.ScreenMode);
+        OneViewBox.ItemsSource = new List<Item>
+        {
+            new("Player + lyrics side by side", OneScreenView.Both),
+            new("Lyrics only", OneScreenView.Lyrics),
+            new("Player only", OneScreenView.Player),
+        };
+        Select(OneViewBox, s.OneScreenView);
+        OneWindowBox.ItemsSource = new List<Item>
+        {
+            new("Window — movable and resizable, use other apps alongside", true),
+            new("Fullscreen", false),
+        };
+        Select(OneWindowBox, s.OneScreenWindowed);
+
         PlayerLayoutBox.ItemsSource = new List<Item>
         {
             new("Compact — small centered player with round controls", PlayerLayout.Compact),
@@ -149,6 +170,8 @@ public partial class SettingsWindow : Window
             "C              Cycle lighting preset",
             "F10            Settings",
             "Esc            Hide displays to tray",
+            "Tab            One screen: Player + Lyrics / Lyrics / Player",
+            "F11            One screen: window ⇄ fullscreen (or double-click)",
         });
 
         _loading = false;
@@ -173,6 +196,10 @@ public partial class SettingsWindow : Window
             list.Add(new Item("Off", MonitorAssignment.Disabled));
             return list;
         }
+        var oneMonitors = new List<Item> { new("Primary monitor", string.Empty) };
+        oneMonitors.AddRange(mons.Select(m => new Item(m.DisplayLabel, m.DeviceName)));
+        OneMonitorBox.ItemsSource = oneMonitors;
+        Select(OneMonitorBox, _app.Settings.OneScreenMonitor);
         PlayerMonitorBox.ItemsSource = WithSaved(Options(), _app.Settings.PlayerMonitor);
         LyricsMonitorBox.ItemsSource = WithSaved(Options(), _app.Settings.LyricsMonitor);
         Select(PlayerMonitorBox, _app.Settings.PlayerMonitor);
@@ -206,7 +233,7 @@ public partial class SettingsWindow : Window
 
     private void Wire()
     {
-        foreach (var box in new Selector[] { PlayerLayoutBox, PlayerMonitorBox, LyricsMonitorBox, PresetBox, StyleBox, AlignBox, IdleBox, SourceBox })
+        foreach (var box in new Selector[] { ScreenModeBox, OneViewBox, OneWindowBox, OneMonitorBox, PlayerLayoutBox, PlayerMonitorBox, LyricsMonitorBox, PresetBox, StyleBox, AlignBox, IdleBox, SourceBox })
             box.SelectionChanged += (_, _) => Commit();
         foreach (var slider in new[] { LeadSlider, GlowSlider, PulseSlider, BackdropSlider, SizeSlider, OffsetSlider })
             slider.ValueChanged += (_, _) => Commit();
@@ -240,6 +267,10 @@ public partial class SettingsWindow : Window
         s.LyricsMonitor = Value(LyricsMonitorBox, s.LyricsMonitor);
         s.AlwaysOnTop = AlwaysOnTopBox.IsChecked == true;
         s.PlayerLayout = Value(PlayerLayoutBox, s.PlayerLayout);
+        s.ScreenMode = Value(ScreenModeBox, s.ScreenMode);
+        s.OneScreenView = Value(OneViewBox, s.OneScreenView);
+        s.OneScreenWindowed = Value(OneWindowBox, s.OneScreenWindowed);
+        s.OneScreenMonitor = Value(OneMonitorBox, s.OneScreenMonitor);
         s.AmbientLight = AmbientLightBox.IsChecked == true;
         s.MessagesThemeColors = ThemeBubblesBox.IsChecked == true;
         s.HideCursor = HideCursorBox.IsChecked == true;

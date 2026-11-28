@@ -55,6 +55,12 @@ It works with the music you already play. Spotify, YouTube Music (in a browser),
 - Presets: Purple Dream, Neon Pink, Electric Blue, Cyberpunk, Album Artwork Colors (taken from each cover), Minimal White, Custom (any two hex colors)
 - Colors crossfade smoothly between songs and presets, in sync on both monitors
 
+**Only one monitor? One-screen mode**
+- Switches on automatically when only one monitor is connected, and back to two screens when you plug the second monitor in. You can also force it in Settings → Displays → Screens.
+- Shows **player + lyrics side by side** (stacked when the window is tall), **lyrics only**, or **player only**. Press **Tab**, or use the switcher that appears at the top when you move the mouse.
+- Runs as a **movable, resizable window** next to your other apps, or **fullscreen**. Press **F11** or double-click to toggle. Drag anywhere to move it and drag the edges to resize; the size and position are remembered.
+- Appears in the taskbar. Closing the window hides it to the tray; use the tray icon → Exit to quit.
+
 **Windows integration**
 - Detects all monitors, with real names like "DELL U2723QE", resolution and scaling
 - Choose a monitor for the player and for the lyrics, or turn either off. Picking the same monitor for both gives a split layout.
@@ -134,6 +140,8 @@ That gives you the goal setup: turn on the PC, press play in Spotify, and both m
 | L | Switch lyrics display (Standard / Messages / single line) |
 | C | Cycle lighting preset |
 | F10 | Settings |
+| Tab | One-screen mode: Player + Lyrics / Lyrics / Player |
+| F11 / double-click | One-screen mode: window ⇄ fullscreen |
 | Esc | Hide displays to the tray (the app keeps running). Bring them back with **Ctrl+Alt+M**, by clicking the tray icon (under **^** on the taskbar), or by launching the app again. |
 
 The display shortcuts work when a Cinematic Music screen has focus (click it once).

@@ -1,24 +1,25 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media.Animation;
 using CinematicMusic.Core.Lyrics;
 using CinematicMusic.Core.Settings;
 using CinematicMusic.Services;
+using CinematicMusic.Windows;
 
-namespace CinematicMusic.Windows;
+namespace CinematicMusic.Controls;
 
-public partial class LyricsWindow : Window
+public partial class LyricsPanel : UserControl
 {
     private readonly AppController _app;
     private readonly CursorHider _cursor;
 
-    public LyricsWindow(AppController app)
+    public LyricsPanel(AppController app)
     {
         ThemeManager.Instance.Register(Resources);
         InitializeComponent();
         _app = app;
         _cursor = new CursorHider(Root);
 
-        PreviewKeyDown += (_, e) => DisplayInput.Handle(_app, e, this);
         Loaded += (_, _) =>
         {
             ThemeManager.Instance.Frame += OnFrame;
@@ -31,11 +32,17 @@ public partial class LyricsWindow : Window
             OnLyricsChanged(null, EventArgs.Empty);
         };
         Unloaded += (_, _) => Detach();
-        Closed += (_, _) => Detach();
     }
 
     /// <summary>True when sharing a monitor with the player (split layout).</summary>
     public bool Compact { get; set; }
+
+    /// <summary>False when the host window draws one neon frame around several panels.</summary>
+    public bool ShowFrame
+    {
+        get => Frame.Visibility == Visibility.Visible;
+        set => Frame.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private bool _messagesMode;
 
@@ -49,7 +56,6 @@ public partial class LyricsWindow : Window
         if (modeChanged && IsLoaded) OnLyricsChanged(null, EventArgs.Empty);
         Backdrop.Configure(s.AlbumBackdrop, s.BackdropOpacity, s.AmbientLight);
         _cursor.Enabled = s.HideCursor;
-        Topmost = s.AlwaysOnTop;
         Frame.Strength = Compact ? 0.7 : 1.0;
         UpdateCaptionVisibility();
     }

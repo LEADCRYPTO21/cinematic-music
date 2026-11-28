@@ -1,10 +1,8 @@
-<Window x:Class="CinematicMusic.Windows.LyricsWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:c="clr-namespace:CinematicMusic.Controls"
-        Title="Cinematic Music — Lyrics"
-        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
-        Background="Black" UseLayoutRounding="True">
+<UserControl x:Class="CinematicMusic.Controls.LyricsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:CinematicMusic.Controls"
+             Background="Black" UseLayoutRounding="True">
     <Grid x:Name="Root" Background="Black">
         <c:AmbientBackdrop x:Name="Backdrop" />
         <c:LyricsView x:Name="Lyrics" />
@@ -30,4 +28,4 @@
 
         <c:NeonFrame x:Name="Frame" />
     </Grid>
-</Window>
+</UserControl>

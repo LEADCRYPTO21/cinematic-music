@@ -6,10 +6,11 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using CinematicMusic.Core.Media;
 using CinematicMusic.Services;
+using CinematicMusic.Windows;
 
-namespace CinematicMusic.Windows;
+namespace CinematicMusic.Controls;
 
-public partial class PlayerWindow : Window
+public partial class PlayerPanel : UserControl
 {
     private readonly AppController _app;
     private readonly CursorHider _cursor;
@@ -23,7 +24,7 @@ public partial class PlayerWindow : Window
     private DateTime _seekPendingUntil;
     private bool _cArtAFront;
 
-    public PlayerWindow(AppController app)
+    public PlayerPanel(AppController app)
     {
         ThemeManager.Instance.Register(Resources);
         InitializeComponent();
@@ -72,7 +73,6 @@ public partial class PlayerWindow : Window
             SetVolume(Math.Clamp(CurrentVolume + Math.Sign(e.Delta) * 0.04, 0, 1));
         };
 
-        PreviewKeyDown += (_, e) => DisplayInput.Handle(_app, e, this);
         SizeChanged += (_, _) => ApplyOrientation();
 
         Loaded += (_, _) =>
@@ -88,18 +88,23 @@ public partial class PlayerWindow : Window
             ApplySettings();
         };
         Unloaded += (_, _) => Detach();
-        Closed += (_, _) => Detach();
     }
 
     /// <summary>When sharing a monitor with lyrics, the player gets a compact side layout.</summary>
     public bool Compact { get; set; }
+
+    /// <summary>False when the host window draws one neon frame around several panels.</summary>
+    public bool ShowFrame
+    {
+        get => Frame.Visibility == Visibility.Visible;
+        set => Frame.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public void ApplySettings()
     {
         var s = _app.Settings;
         Backdrop.Configure(s.AlbumBackdrop, s.BackdropOpacity * 1.3, s.AmbientLight);
         _cursor.Enabled = s.HideCursor;
-        Topmost = s.AlwaysOnTop;
         Frame.Strength = Compact ? 0.7 : 1.0;
         var compactLayout = s.PlayerLayout == Core.Settings.PlayerLayout.Compact;
         CompactScaler.Visibility = compactLayout ? Visibility.Visible : Visibility.Collapsed;
