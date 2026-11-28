@@ -113,46 +113,16 @@ public sealed class MessagesLyricsView : Grid
         BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(500))));
     }
 
-    /// <summary>
-    /// Decides who "sends" each line. Lines in the same phrase stay with one sender (max two in a
-    /// row); a pause, an instrumental break or a full pair hands the conversation to the other side.
-    /// </summary>
+    /// <summary>Random sides per line (stable per song, max 4 in a row) — see <see cref="MessageSides"/>.</summary>
     private void AssignSenders(LyricsDocument doc)
     {
-        var sent = false; // the song "starts" on the received side, like an incoming message
-        var run = 0;
-        var prevReal = -1;
-        var breakSeen = false;
+        var (sent, grouped) = MessageSides.Assign(doc.Lines);
         for (var i = 0; i < doc.Lines.Count; i++)
         {
-            var line = doc.Lines[i];
-            if (line.IsInterlude)
-            {
-                breakSeen = true;
-                continue;
-            }
-
-            if (prevReal >= 0)
-            {
-                var prev = doc.Lines[prevReal];
-                var prevEnd = prev.HasWordTiming ? prev.Words[^1].End : prev.Start + TimeSpan.FromSeconds(Math.Clamp(prev.Text.Length * 0.08 + 0.8, 1.2, 6));
-                var pause = doc.IsSynced && (line.Start - prevEnd).TotalSeconds >= 1.6;
-                if (breakSeen || pause || run >= 2)
-                {
-                    sent = !sent;
-                    run = 0;
-                }
-            }
-            else
-            {
-                _firstLine = i;
-            }
-
-            _grouped[i] = run > 0;
-            _sent[i] = sent;
-            run++;
-            prevReal = i;
-            breakSeen = false;
+            if (doc.Lines[i].IsInterlude) continue;
+            if (_firstLine < 0) _firstLine = i;
+            _sent[i] = sent[i];
+            _grouped[i] = grouped[i];
         }
     }
 
