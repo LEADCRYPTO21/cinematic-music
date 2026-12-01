@@ -44,6 +44,11 @@ public sealed class SpotifyService
     }
 
     public bool IsConnected => _client?.IsConnected == true;
+
+    /// <summary>Signed in with the playlist/playback permissions (added in 1.3).</summary>
+    public bool HasLibraryAccess => _client?.Tokens?.HasScopes(SpotifyAuth.LibraryScopes) == true;
+
+    public SpotifyClient? Client => IsConnected ? _client : null;
     public string? AccountName { get; private set; }
     public LikeState State { get; private set; } = LikeState.NotConnected;
     public bool IsBusy { get; private set; }
@@ -219,6 +224,7 @@ public sealed class SpotifyService
         {
             // Give Spotify a moment to report the new song as "currently playing".
             await Task.Delay(700, cts.Token);
+            _ = SyncNowAsync();
             var resolved = await _client!.ResolveAsync(track, cts.Token);
             if (cts.IsCancellationRequested) return;
             if (resolved is null)
@@ -304,6 +310,67 @@ public sealed class SpotifyService
     }
 
     private void Raise() => _ui.BeginInvoke(() => StateChanged?.Invoke(this, EventArgs.Empty));
+
+    // ------------------------------------------------------------------ precise lyrics sync
+
+    private System.Threading.Timer? _syncTimer;
+    private MediaService? _media;
+    private int _syncBusy;
+    private DateTime _syncBackoffUntil;
+
+    /// <summary>
+    /// While Spotify is the source, read the exact playback position from Spotify every few
+    /// seconds and hand it to the media clock (Windows' media session reports it only coarsely).
+    /// </summary>
+    public void StartPreciseSync(MediaService media)
+    {
+        _media = media;
+        _syncTimer = new System.Threading.Timer(_ => _ = SyncNowAsync(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3));
+    }
+
+    public async Task SyncNowAsync()
+    {
+        var client = _client;
+        var media = _media;
+        if (client is null || media is null || !client.IsConnected || DateTime.UtcNow < _syncBackoffUntil) return;
+        if (Interlocked.Exchange(ref _syncBusy, 1) == 1) return;
+        try
+        {
+            var track = await _ui.InvokeAsync(() => media.Track);
+            if (track.IsEmpty || track.SourceAppName != "Spotify") return;
+
+            var sw = Stopwatch.StartNew();
+            var playback = await client.GetPlaybackAsync(CancellationToken.None);
+            sw.Stop();
+            var receivedAt = Stopwatch.GetTimestamp();
+            if (playback?.Track is null) return;
+            // Ignore readings that don't belong to the song on screen (e.g. right at a song change).
+            if (Core.Lyrics.TrackQueryNormalizer.Similarity(Core.Lyrics.TrackQueryNormalizer.CleanTitle(playback.Track.Name),
+                    Core.Lyrics.TrackQueryNormalizer.CleanTitle(track.Title)) < 0.6) return;
+
+            // The progress was measured roughly half a round-trip before we received it.
+            var halfRtt = TimeSpan.FromTicks(sw.Elapsed.Ticks / 2);
+            await _ui.InvokeAsync(() =>
+            {
+                var sinceReceived = Stopwatch.GetElapsedTime(receivedAt);
+                var position = playback.Progress + (playback.IsPlaying ? halfRtt + sinceReceived : TimeSpan.Zero);
+                media.ApplyExternalPosition(position, playback.IsPlaying, playback.Track.Duration);
+            });
+        }
+        catch (SpotifyApiException ex) when (ex.Status == 429)
+        {
+            _syncBackoffUntil = DateTime.UtcNow.AddSeconds(30);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Spotify position sync failed", ex);
+            _syncBackoffUntil = DateTime.UtcNow.AddSeconds(15);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _syncBusy, 0);
+        }
+    }
 
     // ------------------------------------------------------------------ token storage (DPAPI)
 

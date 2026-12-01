@@ -171,6 +171,7 @@ public partial class SettingsWindow : Window
             "Ctrl+O         Load .lrc lyrics file",
             "F5             Re-download lyrics",
             "H              Like / unlike on Spotify",
+            "Ctrl+F  or  /  Search songs & your playlists",
             "L              Switch lyrics display (Standard / Messages / Focus)",
             "C              Cycle lighting preset",
             "F10            Settings",

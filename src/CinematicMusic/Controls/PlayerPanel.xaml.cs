@@ -52,6 +52,7 @@ public partial class PlayerPanel : UserControl
         CShuffle.Click += async (_, _) => await _app.Media.ToggleShuffleAsync();
         CRepeat.Click += async (_, _) => await _app.Media.CycleRepeatAsync();
         CLyricsButton.Click += (_, _) => _app.CycleLyricsStyle();
+        CSearchButton.Click += (_, _) => _app.OpenLibrary();
         CLike.Click += async (_, _) => await _app.ToggleLikeAsync();
         LikeButton.Click += async (_, _) => await _app.ToggleLikeAsync();
         CSettingsButton.Click += (_, _) => _app.OpenSettings();

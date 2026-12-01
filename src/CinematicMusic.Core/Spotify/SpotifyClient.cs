@@ -6,7 +6,20 @@ using CinematicMusic.Core.Media;
 
 namespace CinematicMusic.Core.Spotify;
 
-public sealed record SpotifyTrack(string Id, string Name, string Artists, TimeSpan Duration);
+public sealed record SpotifyTrack(string Id, string Name, string Artists, TimeSpan Duration, string Album = "", string? ImageUrl = null)
+{
+    public string Uri => "spotify:track:" + Id;
+}
+
+public sealed record SpotifyPlaylist(string Id, string Name, string Owner, int TrackCount, string? ImageUrl)
+{
+    public string Uri => "spotify:playlist:" + Id;
+}
+
+/// <summary>Playback position straight from Spotify (for precise lyrics sync).</summary>
+public sealed record SpotifyPlayback(SpotifyTrack? Track, TimeSpan Progress, bool IsPlaying);
+
+public sealed record SpotifyDevice(string Id, string Name, string Type, bool IsActive);
 
 /// <summary>
 /// The few Spotify Web API calls the like button needs: who am I, what is playing, search,
@@ -60,6 +73,7 @@ public sealed class SpotifyClient
             ["refresh_token"] = refresh,
             ["client_id"] = ClientId,
         }, ct).ConfigureAwait(false);
+        tokens.Scope ??= Tokens?.Scope;
         SetTokens(tokens, refresh); // Spotify may or may not rotate the refresh token
     }
 
@@ -98,6 +112,148 @@ public sealed class SpotifyClient
         return doc.RootElement.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object
             ? ParseTrack(item)
             : null;
+    }
+
+    /// <summary>Current playback with progress; null when nothing is playing.</summary>
+    public async Task<SpotifyPlayback?> GetPlaybackAsync(CancellationToken ct)
+    {
+        using var doc = await GetJsonAsync("me/player/currently-playing", ct).ConfigureAwait(false);
+        if (doc is null) return null;
+        var root = doc.RootElement;
+        var track = root.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object ? ParseTrack(item) : null;
+        var progress = root.TryGetProperty("progress_ms", out var p) && p.TryGetInt64(out var ms) ? ms : 0;
+        var playing = root.TryGetProperty("is_playing", out var ip) && ip.ValueKind == JsonValueKind.True;
+        return new SpotifyPlayback(track, TimeSpan.FromMilliseconds(progress), playing);
+    }
+
+    /// <summary>Free-text song search (Development Mode apps may request at most 10 results).</summary>
+    public async Task<IReadOnlyList<SpotifyTrack>> SearchAsync(string query, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return Array.Empty<SpotifyTrack>();
+        using var doc = await GetJsonAsync($"search?type=track&limit=10&q={Uri.EscapeDataString(query.Trim())}", ct).ConfigureAwait(false);
+        var list = new List<SpotifyTrack>();
+        if (doc != null && doc.RootElement.TryGetProperty("tracks", out var tracks) && tracks.TryGetProperty("items", out var items))
+            foreach (var it in items.EnumerateArray())
+                if (ParseTrack(it) is { } t) list.Add(t);
+        return list;
+    }
+
+    /// <summary>All of the user's playlists (paged, up to 500).</summary>
+    public async Task<IReadOnlyList<SpotifyPlaylist>> GetPlaylistsAsync(CancellationToken ct)
+    {
+        var list = new List<SpotifyPlaylist>();
+        for (var offset = 0; offset < 500; offset += 50)
+        {
+            using var doc = await GetJsonAsync($"me/playlists?limit=50&offset={offset}", ct).ConfigureAwait(false);
+            if (doc is null || !doc.RootElement.TryGetProperty("items", out var items)) break;
+            var count = 0;
+            foreach (var p in items.EnumerateArray())
+            {
+                count++;
+                if (p.ValueKind != JsonValueKind.Object || !p.TryGetProperty("id", out var id)) continue;
+                // After Spotify's 2026 change the track total moved from "tracks" to "items".
+                var total = 0;
+                foreach (var key in new[] { "items", "tracks" })
+                    if (p.TryGetProperty(key, out var t) && t.ValueKind == JsonValueKind.Object && t.TryGetProperty("total", out var tt) && tt.TryGetInt32(out total))
+                        break;
+                var owner = p.TryGetProperty("owner", out var o) && o.TryGetProperty("display_name", out var dn) ? dn.GetString() ?? "" : "";
+                list.Add(new SpotifyPlaylist(id.GetString()!, p.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "", owner, total, FirstImage(p)));
+            }
+            if (count < 50 || !(doc.RootElement.TryGetProperty("next", out var next) && next.ValueKind == JsonValueKind.String)) break;
+        }
+        return list;
+    }
+
+    /// <summary>Songs of a playlist (paged, up to 1000). Uses /items (2026) with /tracks as fallback.</summary>
+    public async Task<IReadOnlyList<SpotifyTrack>> GetPlaylistTracksAsync(string playlistId, CancellationToken ct)
+    {
+        var list = new List<SpotifyTrack>();
+        var route = "items";
+        for (var offset = 0; offset < 1000; offset += 50)
+        {
+            JsonDocument? doc;
+            try
+            {
+                doc = await GetJsonAsync($"playlists/{Uri.EscapeDataString(playlistId)}/{route}?limit=50&offset={offset}", ct).ConfigureAwait(false);
+            }
+            catch (SpotifyApiException ex) when (ex.Status == 404 && route == "items" && offset == 0)
+            {
+                route = "tracks";
+                doc = await GetJsonAsync($"playlists/{Uri.EscapeDataString(playlistId)}/{route}?limit=50&offset={offset}", ct).ConfigureAwait(false);
+            }
+            using (doc)
+            {
+                if (doc is null || !doc.RootElement.TryGetProperty("items", out var items)) break;
+                var count = 0;
+                foreach (var entry in items.EnumerateArray())
+                {
+                    count++;
+                    // Entry holds the track under "item" (2026) or "track" (older).
+                    JsonElement t = default;
+                    var found = entry.TryGetProperty("item", out t) && t.ValueKind == JsonValueKind.Object ||
+                                entry.TryGetProperty("track", out t) && t.ValueKind == JsonValueKind.Object;
+                    if (found && ParseTrack(t) is { } track) list.Add(track);
+                }
+                if (count < 50) break;
+            }
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Starts playback in Spotify: a list of track URIs, or a playlist/album context starting at a track.
+    /// If no device is active, Spotify on this PC (or any available device) is used.
+    /// </summary>
+    public async Task PlayAsync(IReadOnlyList<string>? trackUris, string? contextUri, string? offsetUri, CancellationToken ct)
+    {
+        var body = new Dictionary<string, object>();
+        if (contextUri != null) body["context_uri"] = contextUri;
+        else if (trackUris is { Count: > 0 }) body["uris"] = trackUris;
+        if (offsetUri != null && contextUri != null) body["offset"] = new Dictionary<string, string> { ["uri"] = offsetUri };
+        var json = JsonSerializer.Serialize(body);
+
+        try
+        {
+            await SendAsync(HttpMethod.Put, "me/player/play", ct, json).ConfigureAwait(false);
+        }
+        catch (SpotifyApiException ex) when (ex.Status == 404)
+        {
+            // NO_ACTIVE_DEVICE: wake a device, preferring the Spotify app on a computer.
+            var devices = await GetDevicesAsync(ct).ConfigureAwait(false);
+            var device = devices.FirstOrDefault(d => d.Type.Equals("Computer", StringComparison.OrdinalIgnoreCase)) ?? devices.FirstOrDefault();
+            if (device is null) throw new SpotifyApiException(404, "Open the Spotify app first, then try again");
+            await SendAsync(HttpMethod.Put, $"me/player/play?device_id={Uri.EscapeDataString(device.Id)}", ct, json).ConfigureAwait(false);
+        }
+    }
+
+    public Task QueueAsync(string trackUri, CancellationToken ct) =>
+        SendAsync(HttpMethod.Post, $"me/player/queue?uri={Uri.EscapeDataString(trackUri)}", ct);
+
+    public async Task<IReadOnlyList<SpotifyDevice>> GetDevicesAsync(CancellationToken ct)
+    {
+        using var doc = await GetJsonAsync("me/player/devices", ct).ConfigureAwait(false);
+        var list = new List<SpotifyDevice>();
+        if (doc != null && doc.RootElement.TryGetProperty("devices", out var devs))
+            foreach (var d in devs.EnumerateArray())
+                if (d.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+                    list.Add(new SpotifyDevice(id.GetString()!, d.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
+                        d.TryGetProperty("type", out var ty) ? ty.GetString() ?? "" : "", d.TryGetProperty("is_active", out var a) && a.ValueKind == JsonValueKind.True));
+        return list;
+    }
+
+    private static string? FirstImage(JsonElement obj)
+    {
+        if (!obj.TryGetProperty("images", out var imgs) || imgs.ValueKind != JsonValueKind.Array) return null;
+        string? best = null;
+        var bestWidth = int.MaxValue;
+        foreach (var img in imgs.EnumerateArray())
+        {
+            if (!img.TryGetProperty("url", out var u) || u.ValueKind != JsonValueKind.String) continue;
+            var w = img.TryGetProperty("width", out var wv) && wv.TryGetInt32(out var wi) ? wi : 300;
+            // Smallest image that is still >= 64 px keeps lists light.
+            if (best is null || (w >= 64 && w < bestWidth)) { best = u.GetString(); bestWidth = w; }
+        }
+        return best;
     }
 
     public async Task<IReadOnlyList<SpotifyTrack>> SearchTracksAsync(string title, string artist, CancellationToken ct)
@@ -209,7 +365,10 @@ public sealed class SpotifyClient
             ? string.Join(", ", a.EnumerateArray().Select(x => x.TryGetProperty("name", out var an) ? an.GetString() : null).Where(x => x != null))
             : "";
         var ms = item.TryGetProperty("duration_ms", out var d) && d.TryGetInt64(out var v) ? v : 0;
-        return new SpotifyTrack(id.GetString()!, name, artists, TimeSpan.FromMilliseconds(ms));
+        var album = item.TryGetProperty("album", out var al) && al.ValueKind == JsonValueKind.Object ? al : default;
+        var albumName = album.ValueKind == JsonValueKind.Object && album.TryGetProperty("name", out var an2) ? an2.GetString() ?? "" : "";
+        var image = album.ValueKind == JsonValueKind.Object ? FirstImage(album) : null;
+        return new SpotifyTrack(id.GetString()!, name, artists, TimeSpan.FromMilliseconds(ms), albumName, image);
     }
 
     // ------------------------------------------------------------------ HTTP
@@ -222,20 +381,21 @@ public sealed class SpotifyClient
         return string.IsNullOrWhiteSpace(body) ? null : JsonDocument.Parse(body);
     }
 
-    private async Task SendAsync(HttpMethod method, string path, CancellationToken ct)
+    private async Task SendAsync(HttpMethod method, string path, CancellationToken ct, string? jsonBody = null)
     {
-        using var _ = await SendCoreAsync(method, path, ct).ConfigureAwait(false);
+        using var _ = await SendCoreAsync(method, path, ct, jsonBody).ConfigureAwait(false);
     }
 
     /// <summary>Authorized request; refreshes the token once on 401.</summary>
-    private async Task<HttpResponseMessage> SendCoreAsync(HttpMethod method, string path, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendCoreAsync(HttpMethod method, string path, CancellationToken ct, string? jsonBody = null)
     {
         for (var attempt = 0; ; attempt++)
         {
             await EnsureFreshTokenAsync(force: attempt > 0, ct).ConfigureAwait(false);
             var req = new HttpRequestMessage(method, _api + path);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Tokens!.AccessToken);
-            if (method == HttpMethod.Put) req.Content = new ByteArrayContent(Array.Empty<byte>());
+            if (jsonBody != null) req.Content = new StringContent(jsonBody, System.Text.Encoding.UTF8, "application/json");
+            else if (method == HttpMethod.Put || method == HttpMethod.Post) req.Content = new ByteArrayContent(Array.Empty<byte>());
             var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
 
             if (resp.StatusCode == HttpStatusCode.Unauthorized && attempt == 0)

@@ -325,6 +325,7 @@ public sealed class DisplayWindow : Window
         AddPill("Player", _view == OneScreenView.Player, () => _app.SetOneScreenView(OneScreenView.Player));
         _switcherButtons.Children.Add(new Border { Width = 1, Margin = new Thickness(6, 6, 6, 6), Background = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)) });
         AddPill(_windowed ? "Fullscreen" : "Window", false, _app.ToggleOneScreenWindowed);
+        AddPill("Search", false, () => _app.OpenLibrary());
         AddPill("Settings", false, _app.OpenSettings);
         AddPill("Hide", false, _app.UserHide);
     }

@@ -64,7 +64,7 @@ public static class MonitorAssignment
 public sealed class AppSettings
 {
     /// <summary>Bumped when defaults change in a way existing users should receive.</summary>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     public int SettingsVersion { get; set; } = CurrentVersion;
 
     public PlayerLayout PlayerLayout { get; set; } = PlayerLayout.Compact;
@@ -107,7 +107,7 @@ public sealed class AppSettings
     /// Messages mode starts each bubble/word animation this many ms early so it is readable
     /// exactly when the word is sung (the pop/blur-in animation itself takes a moment).
     /// </summary>
-    public int MessagesLeadMs { get; set; } = 150;
+    public int MessagesLeadMs { get; set; } = 250;
     public LyricsAlignment LyricsAlignment { get; set; } = LyricsAlignment.Center;
     public string LyricsFont { get; set; } = "Segoe UI Variable Display";
     public double LyricsScale { get; set; } = 1.0;
@@ -182,6 +182,11 @@ public sealed class SettingsStore
             s.AlbumBackdrop = false;
             s.AmbientLight = false;
             s.MessagesLeadMs = 150;
+        }
+        if (s.SettingsVersion < 4 && s.MessagesLeadMs == 150)
+        {
+            // v4: lyrics felt slightly late in every style; slightly larger default lead.
+            s.MessagesLeadMs = 250;
         }
         s.SettingsVersion = AppSettings.CurrentVersion;
         return s;

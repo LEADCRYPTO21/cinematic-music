@@ -171,3 +171,86 @@ public class SpotifyRestrictedTests
         Assert.Equal("s1", (await client.ResolveAsync(track, default))!.Id);
     }
 }
+
+public class SpotifyLibraryBrowserTests
+{
+    private sealed class FakeApi : HttpMessageHandler
+    {
+        public List<string> Bodies { get; } = new();
+        public List<string> Calls { get; } = new();
+        public bool NoActiveDevice = true;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var path = r.RequestUri!.AbsolutePath;
+            Calls.Add($"{r.Method} {r.RequestUri.PathAndQuery}");
+            if (r.Content != null) Bodies.Add(await r.Content.ReadAsStringAsync(ct));
+            string? json = (r.Method.Method, path) switch
+            {
+                ("GET", "/v1/me/playlists") => "{\"items\":[{\"id\":\"pl1\",\"name\":\"Gym\",\"owner\":{\"display_name\":\"Paul\"},\"items\":{\"total\":42},\"images\":[{\"url\":\"big\",\"width\":640},{\"url\":\"small\",\"width\":60},{\"url\":\"mid\",\"width\":300}]}],\"next\":null}",
+                ("GET", "/v1/playlists/pl1/items") => "{\"items\":[{\"item\":{\"id\":\"t1\",\"name\":\"One\",\"duration_ms\":1000,\"artists\":[{\"name\":\"A\"}],\"album\":{\"name\":\"Alb\",\"images\":[{\"url\":\"cover\",\"width\":300}]}}},{\"item\":null}]}",
+                ("GET", "/v1/me/player/currently-playing") => "{\"progress_ms\":61234,\"is_playing\":true,\"item\":{\"id\":\"t9\",\"name\":\"Ghost Town\",\"duration_ms\":271000,\"artists\":[{\"name\":\"Kanye West\"}]}}",
+                ("GET", "/v1/me/player/devices") => "{\"devices\":[{\"id\":\"phone\",\"name\":\"Phone\",\"type\":\"Smartphone\",\"is_active\":false},{\"id\":\"pc\",\"name\":\"PC\",\"type\":\"Computer\",\"is_active\":false}]}",
+                _ => null,
+            };
+            if (json != null) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+            if (r.Method == HttpMethod.Put && path == "/v1/me/player/play")
+                return NoActiveDevice && !r.RequestUri.Query.Contains("device_id")
+                    ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                    : new HttpResponseMessage(HttpStatusCode.NoContent);
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+    }
+
+    private static (SpotifyClient, FakeApi) Create()
+    {
+        var fake = new FakeApi();
+        var c = new SpotifyClient("cid", new HttpClient(fake), "https://api.test/v1/", "https://accounts.test/")
+        {
+            Tokens = new SpotifyTokens { AccessToken = "t", RefreshToken = "r", ExpiresAtUtc = DateTime.UtcNow.AddHours(1), Scope = "user-library-read" },
+        };
+        return (c, fake);
+    }
+
+    [Fact]
+    public async Task ReadsPlaylistsWith2026Fields()
+    {
+        var (c, _) = Create();
+        var pl = Assert.Single(await c.GetPlaylistsAsync(default));
+        Assert.Equal(42, pl.TrackCount);
+        Assert.Equal("mid", pl.ImageUrl);
+        var tracks = await c.GetPlaylistTracksAsync("pl1", default);
+        var t = Assert.Single(tracks); // null entries skipped
+        Assert.Equal("Alb", t.Album);
+        Assert.Equal("cover", t.ImageUrl);
+        Assert.Equal("spotify:track:t1", t.Uri);
+    }
+
+    [Fact]
+    public async Task PlaybackProgressIsParsed()
+    {
+        var (c, _) = Create();
+        var p = await c.GetPlaybackAsync(default);
+        Assert.Equal(61234, p!.Progress.TotalMilliseconds);
+        Assert.True(p.IsPlaying);
+        Assert.Equal("Ghost Town", p.Track!.Name);
+    }
+
+    [Fact]
+    public async Task PlayWakesTheComputerWhenNoDeviceIsActive()
+    {
+        var (c, fake) = Create();
+        await c.PlayAsync(null, "spotify:playlist:pl1", "spotify:track:t1", default);
+        Assert.Contains("PUT /v1/me/player/play?device_id=pc", fake.Calls);
+        Assert.Contains(fake.Bodies, b => b.Contains("\"context_uri\":\"spotify:playlist:pl1\"") && b.Contains("\"offset\":{\"uri\":\"spotify:track:t1\"}"));
+    }
+
+    [Fact]
+    public void ScopeCheckDetectsOldSignIns()
+    {
+        var old = new SpotifyTokens { Scope = "user-library-read user-library-modify user-read-currently-playing" };
+        Assert.False(old.HasScopes(SpotifyAuth.LibraryScopes));
+        var updated = new SpotifyTokens { Scope = SpotifyAuth.Scopes };
+        Assert.True(updated.HasScopes(SpotifyAuth.LibraryScopes));
+    }
+}

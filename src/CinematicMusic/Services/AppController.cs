@@ -34,6 +34,7 @@ public sealed class AppController : IDisposable
     private DisplayWindow? _hostA;   // player (two screens) or everything (one screen)
     private DisplayWindow? _hostB;   // lyrics (two screens)
     private SettingsWindow? _settingsWindow;
+    private LibraryWindow? _libraryWindow;
     private CancellationTokenSource? _lyricsCts;
     private string _lyricsTrackIdentity = "\0";
     private string? _userHiddenTrack;
@@ -101,6 +102,7 @@ public sealed class AppController : IDisposable
         _tray.Next += async (_, _) => await Media.NextAsync();
         _tray.LoadLrc += async (_, _) => await LoadLrcFileAsync();
         _tray.OpenSettings += (_, _) => OpenSettings();
+        _tray.OpenLibrary += (_, _) => OpenLibrary();
         _tray.Exit += (_, _) => Exit();
 
         _hotkeys = new HotkeyService();
@@ -120,6 +122,7 @@ public sealed class AppController : IDisposable
         Media.TrackChanged += OnTrackChanged;
         Media.TrackChanged += (_, _) => _ = Spotify.OnTrackChangedAsync(Media.Track);
         Spotify.Initialize(Settings.SpotifyClientId);
+        Spotify.StartPreciseSync(Media);
         Media.PlaybackStateChanged += OnPlaybackStateChanged;
         Media.ArtworkChanged += (_, _) => ThemeManager.Instance.SetArtworkPalette(Media.ArtworkPalette);
 
@@ -534,6 +537,19 @@ public sealed class AppController : IDisposable
 
     // ------------------------------------------------------------------ settings
 
+    /// <summary>Search Spotify and browse playlists (Ctrl+F, Search pill, tray).</summary>
+    public void OpenLibrary(bool playlists = false)
+    {
+        if (_libraryWindow is not { IsLoaded: true })
+        {
+            _libraryWindow = new LibraryWindow(this);
+            _libraryWindow.Closed += (_, _) => _libraryWindow = null;
+            _libraryWindow.Show();
+        }
+        if (playlists) _libraryWindow.ShowPlaylists();
+        _libraryWindow.Activate();
+    }
+
     public void OpenSettings()
     {
         if (_settingsWindow is { IsLoaded: true })
@@ -636,6 +652,7 @@ public sealed class AppController : IDisposable
         _hostA?.Close();
         _hostB?.Close();
         _settingsWindow?.Close();
+        _libraryWindow?.Close();
     }
 }
 
@@ -694,6 +711,11 @@ public static class DisplayInput
                 break;
             case Key.H:
                 await app.ToggleLikeAsync();
+                break;
+            case Key.F when ctrl:
+            case Key.OemQuestion: // "/"
+            case Key.Divide:
+                app.OpenLibrary();
                 break;
             case Key.L:
                 app.CycleLyricsStyle();

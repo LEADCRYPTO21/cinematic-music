@@ -32,6 +32,7 @@ public sealed class TrayService : IDisposable
         menu.Items.Add(new WinForms.ToolStripMenuItem("Play / Pause", null, (_, _) => PlayPause?.Invoke(this, EventArgs.Empty)));
         menu.Items.Add(new WinForms.ToolStripMenuItem("Next track", null, (_, _) => Next?.Invoke(this, EventArgs.Empty)));
         menu.Items.Add(new WinForms.ToolStripSeparator());
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Search && playlists…  (Ctrl+F)", null, (_, _) => OpenLibrary?.Invoke(this, EventArgs.Empty)));
         menu.Items.Add(new WinForms.ToolStripMenuItem("Load lyrics file (.lrc)…", null, (_, _) => LoadLrc?.Invoke(this, EventArgs.Empty)));
         _settingsItem = new WinForms.ToolStripMenuItem("Settings…", null, (_, _) => OpenSettings?.Invoke(this, EventArgs.Empty));
         menu.Items.Add(_settingsItem);
@@ -56,6 +57,7 @@ public sealed class TrayService : IDisposable
     public event EventHandler? Next;
     public event EventHandler? LoadLrc;
     public event EventHandler? OpenSettings;
+    public event EventHandler? OpenLibrary;
     public event EventHandler? Exit;
 
     public void SetDisplaysVisible(bool visible)

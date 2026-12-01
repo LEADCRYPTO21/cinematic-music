@@ -14,8 +14,12 @@ public static class SpotifyAuth
     public const string RedirectUri = "http://127.0.0.1:43827/callback";
     public const int RedirectPort = 43827;
 
-    /// <summary>Only what the like button needs.</summary>
-    public const string Scopes = "user-library-read user-library-modify user-read-currently-playing";
+    /// <summary>Like button, precise lyrics sync, playlists, search playback.</summary>
+    public const string Scopes = "user-library-read user-library-modify user-read-currently-playing " +
+                                 "user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative";
+
+    /// <summary>Permissions added in 1.3 (playlists/playback); older sign-ins lack them and must reconnect.</summary>
+    public static readonly string[] LibraryScopes = { "playlist-read-private", "user-modify-playback-state", "user-read-playback-state" };
 
     public static string CreateVerifier() => Base64Url(RandomNumberGenerator.GetBytes(64));
 
@@ -63,6 +67,13 @@ public sealed class SpotifyTokens
     [JsonPropertyName("access_token")] public string AccessToken { get; set; } = string.Empty;
     [JsonPropertyName("refresh_token")] public string? RefreshToken { get; set; }
     [JsonPropertyName("expires_in")] public int ExpiresIn { get; set; }
+    [JsonPropertyName("scope")] public string? Scope { get; set; }
+
+    public bool HasScopes(IEnumerable<string> required)
+    {
+        var granted = (Scope ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return required.All(r => granted.Contains(r));
+    }
     public DateTime ExpiresAtUtc { get; set; }
 
     [JsonIgnore] public bool IsExpired => DateTime.UtcNow >= ExpiresAtUtc - TimeSpan.FromSeconds(60);

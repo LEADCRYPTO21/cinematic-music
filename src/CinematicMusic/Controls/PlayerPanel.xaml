@@ -182,7 +182,8 @@
                         </Button>
                     </StackPanel>
 
-                    <Button x:Name="CLyricsButton" Style="{StaticResource IconButton}" HorizontalAlignment="Center" Margin="0,22,0,0" ToolTip="Switch lyrics display (L)">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                    <Button x:Name="CLyricsButton" Style="{StaticResource IconButton}" ToolTip="Switch lyrics display (L)">
                         <Border CornerRadius="17" Background="#1FFFFFFF" Padding="16,8">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconLyrics}" Stroke="White" StrokeThickness="1.6" Stretch="Uniform" Width="16" Height="16" StrokeLineJoin="Round" VerticalAlignment="Center" />
@@ -190,6 +191,15 @@
                             </StackPanel>
                         </Border>
                     </Button>
+                        <Button x:Name="CSearchButton" Style="{StaticResource IconButton}" Margin="10,0,0,0" ToolTip="Search songs &amp; your playlists (Ctrl+F)">
+                            <Border CornerRadius="17" Background="#1FFFFFFF" Padding="16,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M10.5,4 A6.5,6.5 0 1 1 10.49,4 Z M15.3,15.3 L20,20" Stroke="White" StrokeThickness="1.8" Stretch="Uniform" Width="15" Height="15" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" />
+                                    <TextBlock Margin="9,0,0,0" FontFamily="{StaticResource TextFont}" FontSize="15" FontWeight="SemiBold" Foreground="White" Text="Search" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Bottom dock -->
@@ -222,6 +232,6 @@
 
         <TextBlock x:Name="HintText" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,34"
                    FontFamily="{StaticResource TextFont}" FontSize="13" Foreground="#55FFFFFF" Opacity="0"
-                   Text="Space play/pause · ←/→ seek · ↑/↓ volume · N/P next/prev · H like · F10 settings · Esc hide" />
+                   Text="Space play/pause · ←/→ seek · ↑/↓ volume · N/P next/prev · H like · Ctrl+F search · F10 settings · Esc hide" />
     </Grid>
 </UserControl>

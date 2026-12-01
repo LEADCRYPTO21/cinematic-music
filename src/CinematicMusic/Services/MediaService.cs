@@ -28,6 +28,7 @@ public sealed class MediaService : IDisposable
     private string? _lastSpotifyTitle;
     private DateTimeOffset _ignoreTimelineUpTo;      // snapshots at/before this belong to the previous song
     private DateTimeOffset _lastTimelineStamp;
+    private DateTimeOffset _externalSyncUntil;      // a precise position from Spotify's API is in use
     private readonly Dictionary<string, GsmtcSession> _watched = new(StringComparer.OrdinalIgnoreCase);
     private GsmtcManager? _manager;
     private GsmtcSession? _session;
@@ -380,6 +381,24 @@ public sealed class MediaService : IDisposable
         }
     }
 
+    /// <summary>
+    /// Precise position measured directly from Spotify (network delay already compensated).
+    /// Takes priority over the media session's timeline for a few seconds.
+    /// </summary>
+    public void ApplyExternalPosition(TimeSpan position, bool playing, TimeSpan duration)
+    {
+        var now = DateTimeOffset.Now;
+        if (duration > TimeSpan.Zero) Clock.Duration = duration;
+        Clock.Sync(position, now, playing, 1.0, now);
+        if (playing != IsPlaying)
+        {
+            IsPlaying = playing;
+            PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+        }
+        _externalSyncUntil = now + TimeSpan.FromSeconds(8);
+        TimelineChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private bool IsSpotifySession =>
         _session is null || TrackInfo.FriendlyAppName(SafeId(_session)) == "Spotify";
 
@@ -552,6 +571,13 @@ public sealed class MediaService : IDisposable
 
         // Snapshot from before a song change we detected ourselves: belongs to the previous song.
         if (_ignoreTimelineUpTo != default && tl.LastUpdatedTime <= _ignoreTimelineUpTo) return;
+        // While Spotify's API supplies the exact position, Windows' coarser timeline only updates duration.
+        if (DateTimeOffset.Now < _externalSyncUntil)
+        {
+            var d = tl.EndTime - tl.StartTime;
+            if (d > TimeSpan.Zero) Clock.Duration = d;
+            return;
+        }
         _lastTimelineStamp = tl.LastUpdatedTime;
 
         var duration = tl.EndTime - tl.StartTime;

@@ -239,7 +239,7 @@ public class SettingsMigrationTests
         Assert.Equal(PlayerLayout.Compact, s.PlayerLayout);
         Assert.False(s.AlbumBackdrop);
         Assert.False(s.AmbientLight);
-        Assert.Equal(150, s.MessagesLeadMs);
+        Assert.Equal(250, s.MessagesLeadMs);
         Assert.Equal(AppSettings.CurrentVersion, s.SettingsVersion);
 
         // Once migrated, the user's later choices stick.

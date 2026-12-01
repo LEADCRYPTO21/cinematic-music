@@ -60,6 +60,15 @@ It works with the music you already play. Spotify, YouTube Music (in a browser),
 - Spotify songs are matched exactly (the app asks Spotify what's playing). Songs from YouTube Music and other apps are found on Spotify by title, artist and length.
 - One-time setup: see [Spotify setup](#spotify-setup-for-the-like-button) below.
 
+**Search & your playlists**
+- **Search & Playlists** window: open it with the *Search* pill on the player, **Ctrl+F** or **/**, the tray menu, or the one-screen switcher.
+- **Search:** results appear as you type. Double-click or press **▶ Play** to play a song in Spotify, or **+ Queue** to add it to Spotify's queue. Enter plays the first result.
+- **Playlists:** all your playlists with covers. Open one to see its songs, play the whole playlist, or start from any song.
+- Playback happens in your Spotify app. If no device is active, the app starts it on Spotify on this PC. Spotify Premium is required for playback control.
+
+**Precise lyrics sync with Spotify**
+- When Spotify is connected and playing, the app reads the exact playback position from Spotify every 3 seconds, compensates for network delay, and blends corrections in smoothly. Windows' media session reports Spotify's position only coarsely.
+
 **Only one monitor? One-screen mode**
 - Switches on automatically when only one monitor is connected, and back to two screens when you plug the second monitor in. You can also force it in Settings → Displays → Screens.
 - Shows **player + lyrics side by side** (stacked when the window is tall), **lyrics only**, or **player only**. Press **Tab**, or use the switcher that appears at the top when you move the mouse.
@@ -127,7 +136,7 @@ Spotify only lets apps change your library after you sign in through Spotify, an
 
 Since Spotify's February 2026 Web API change, personal (Development Mode) apps require the app owner to have **Spotify Premium**, and liking uses Spotify's new library endpoint (`/me/library`), which the app handles automatically.
 
-That's it. The app stays connected. The sign-in is stored encrypted for your Windows account (`%APPDATA%\CinematicMusic\spotify.token`), and no password or client secret is kept. Permissions requested: read/modify Liked Songs, and see what's currently playing. To use the same Spotify app for other people's accounts, add them under the app's **User Management** on the dashboard (Spotify's development-mode rule).
+That's it. The app stays connected. The sign-in is stored encrypted for your Windows account (`%APPDATA%\CinematicMusic\spotify.token`), and no password or client secret is kept. Permissions requested: read/modify Liked Songs, see what's playing (for the like button and precise lyrics sync), read your playlists, and control playback (Search & Playlists). Connected before version 1.3? Click **Reconnect Spotify** once in the Search & Playlists window to grant the new permissions. To use the same Spotify app for other people's accounts, add them under the app's **User Management** on the dashboard (Spotify's development-mode rule).
 
 ## First-time setup
 
@@ -157,6 +166,7 @@ That gives you the goal setup: turn on the PC, press play in Spotify, and both m
 | Ctrl+O | Load an `.lrc` lyrics file for the current song |
 | F5 | Re-download lyrics |
 | H | Like / unlike the current song on Spotify |
+| Ctrl+F or / | Search songs and browse your playlists |
 | L | Switch lyrics display (Standard / Messages / single line) |
 | C | Cycle lighting preset |
 | F10 | Settings |
