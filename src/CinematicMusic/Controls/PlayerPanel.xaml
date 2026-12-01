@@ -83,6 +83,11 @@
                             <Button x:Name="NextButton" Style="{StaticResource IconButton}" Width="80" Height="80" ToolTip="Next (N)">
                                 <Path Data="{StaticResource IconNext}" Style="{StaticResource IconPath}" Width="34" Height="34" />
                             </Button>
+                            <Button x:Name="LikeButton" Style="{StaticResource IconButton}" Width="80" Height="80" Margin="30,0,0,0" ToolTip="Add to Spotify Liked Songs (H)">
+                                <Path x:Name="LikeIcon" Data="{StaticResource IconHeart}" Stroke="#C8FFFFFF" StrokeThickness="1.8" Stretch="Uniform" Width="34" Height="34" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform><ScaleTransform /></Path.RenderTransform>
+                                </Path>
+                            </Button>
                         </StackPanel>
                     </Grid>
 
@@ -167,6 +172,14 @@
                                 <TextBlock x:Name="CRepeatOne" Text="1" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                             </Grid>
                         </Button>
+                        <Button x:Name="CLike" Style="{StaticResource IconButton}" Width="56" Height="56" Margin="12,0,0,0" ToolTip="Add to Spotify Liked Songs (H)">
+                            <Grid Width="50" Height="50">
+                                <Ellipse Fill="#1CFFFFFF" />
+                                <Path x:Name="CLikeIcon" Data="{StaticResource IconHeart}" Stroke="#C8FFFFFF" StrokeThickness="1.7" Stretch="Uniform" Width="20" Height="20" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform><ScaleTransform /></Path.RenderTransform>
+                                </Path>
+                            </Grid>
+                        </Button>
                     </StackPanel>
 
                     <Button x:Name="CLyricsButton" Style="{StaticResource IconButton}" HorizontalAlignment="Center" Margin="0,22,0,0" ToolTip="Switch lyrics display (L)">
@@ -202,8 +215,13 @@
 
         <c:NeonFrame x:Name="Frame" />
 
+        <Border x:Name="Toast" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,60,0,0" Padding="22,10"
+                CornerRadius="18" Background="#B0101016" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" Opacity="0" IsHitTestVisible="False">
+            <TextBlock x:Name="ToastText" FontFamily="{StaticResource TextFont}" FontSize="16" Foreground="White" />
+        </Border>
+
         <TextBlock x:Name="HintText" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,34"
                    FontFamily="{StaticResource TextFont}" FontSize="13" Foreground="#55FFFFFF" Opacity="0"
-                   Text="Space play/pause · ←/→ seek · ↑/↓ volume · N/P next/prev · F10 settings · Esc hide" />
+                   Text="Space play/pause · ←/→ seek · ↑/↓ volume · N/P next/prev · H like · F10 settings · Esc hide" />
     </Grid>
 </UserControl>

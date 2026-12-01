@@ -14,7 +14,7 @@
     <AssemblyName>CinematicMusic</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>Cinematic Music</Product>
     <!-- Allows building on non-Windows CI machines; the app itself runs only on Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>

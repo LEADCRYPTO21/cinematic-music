@@ -15,6 +15,7 @@
     <Geometry x:Key="IconRepeat">M4.5,12 V9.5 C4.5,8.1 5.6,7 7,7 H19.5 M16.5,4 L19.5,7 L16.5,10 M19.5,12 V14.5 C19.5,15.9 18.4,17 17,17 H4.5 M7.5,14 L4.5,17 L7.5,20</Geometry>
     <Geometry x:Key="IconLyrics">M5,4.5 H19 C20.1,4.5 21,5.4 21,6.5 V14.5 C21,15.6 20.1,16.5 19,16.5 H10.5 L6,20 V16.5 H5 C3.9,16.5 3,15.6 3,14.5 V6.5 C3,5.4 3.9,4.5 5,4.5 Z M7,9 H17 M7,12.5 H13.5</Geometry>
     <Geometry x:Key="IconHide">M6,9.5 L12,15.5 L18,9.5</Geometry>
+    <Geometry x:Key="IconHeart">M12,20.3 C12,20.3 3.4,15 3.4,9.1 C3.4,6.5 5.5,4.4 8.1,4.4 C9.7,4.4 11.1,5.2 12,6.5 C12.9,5.2 14.3,4.4 15.9,4.4 C18.5,4.4 20.6,6.5 20.6,9.1 C20.6,15 12,20.3 12,20.3 Z</Geometry>
     <Geometry x:Key="IconNote">M6.5,17 A3.2,2.5 0 1 0 12.9,17 A3.2,2.5 0 1 0 6.5,17 Z M11.3,17 V3.5 L18.5,6.2 V9.2 L13,7.3 V17 Z</Geometry>
 
     <!-- Transparent icon button with glow + scale on hover -->

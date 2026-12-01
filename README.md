@@ -55,6 +55,11 @@ It works with the music you already play. Spotify, YouTube Music (in a browser),
 - Presets: Purple Dream, Neon Pink, Electric Blue, Cyberpunk, Album Artwork Colors (taken from each cover), Minimal White, Custom (any two hex colors)
 - Colors crossfade smoothly between songs and presets, in sync on both monitors
 
+**Like songs on Spotify ♥**
+- A heart button on the player (or press **H**) adds the current song to your Spotify **Liked Songs**, or removes it. The heart fills in when the song is already liked.
+- Spotify songs are matched exactly (the app asks Spotify what's playing). Songs from YouTube Music and other apps are found on Spotify by title, artist and length.
+- One-time setup: see [Spotify setup](#spotify-setup-for-the-like-button) below.
+
 **Only one monitor? One-screen mode**
 - Switches on automatically when only one monitor is connected, and back to two screens when you plug the second monitor in. You can also force it in Settings → Displays → Screens.
 - Shows **player + lyrics side by side** (stacked when the window is tall), **lyrics only**, or **player only**. Press **Tab**, or use the switcher that appears at the top when you move the mouse.
@@ -110,6 +115,18 @@ You can also open `CinematicMusic.slnx` in Visual Studio and press F5.
 
 ---
 
+## Spotify setup (for the like button)
+
+Spotify only lets apps change your library after you sign in through Spotify, and every app needs its own free **Client ID**:
+
+1. Open Settings (Ctrl+Alt+S) → **Spotify**, and click **Open Spotify Developer Dashboard**. Log in with your Spotify account.
+2. Click **Create app**. Any name and description work, e.g. "Cinematic Music".
+3. Under **Redirect URIs**, add exactly `http://127.0.0.1:43827/callback` (also shown in Settings, ready to copy).
+4. Under *Which API/SDKs are you planning to use?*, tick **Web API**. Accept the terms and save.
+5. Open the app's settings on the dashboard, copy the **Client ID**, paste it in Cinematic Music's Settings → Spotify, and click **Connect Spotify**. Your browser opens; approve, then close the tab.
+
+That's it. The app stays connected. The sign-in is stored encrypted for your Windows account (`%APPDATA%\CinematicMusic\spotify.token`), and no password or client secret is kept. Permissions requested: read/modify Liked Songs, and see what's currently playing. To use the same Spotify app for other people's accounts, add them under the app's **User Management** on the dashboard (Spotify's development-mode rule).
+
 ## First-time setup
 
 1. Press **Ctrl+Alt+S** (or right-click the tray icon → Settings).
@@ -137,6 +154,7 @@ That gives you the goal setup: turn on the PC, press play in Spotify, and both m
 | Ctrl+0 | Reset lyrics timing for this song |
 | Ctrl+O | Load an `.lrc` lyrics file for the current song |
 | F5 | Re-download lyrics |
+| H | Like / unlike the current song on Spotify |
 | L | Switch lyrics display (Standard / Messages / single line) |
 | C | Cycle lighting preset |
 | F10 | Settings |

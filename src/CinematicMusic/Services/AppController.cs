@@ -56,6 +56,7 @@ public sealed class AppController : IDisposable
         Media = new MediaService(dispatcher) { PreferredSource = Settings.PreferredSource };
         Volume = new VolumeService();
         Monitors = new MonitorService();
+        Spotify = new SpotifyService(dispatcher, DataDirectory);
 
         _saveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         _saveDebounce.Tick += (_, _) =>
@@ -72,6 +73,7 @@ public sealed class AppController : IDisposable
     public MediaService Media { get; }
     public VolumeService Volume { get; }
     public MonitorService Monitors { get; }
+    public SpotifyService Spotify { get; }
 
     public LyricsDocument? Lyrics { get; private set; }
     public LyricsState LyricsState { get; private set; } = LyricsState.Idle;
@@ -116,6 +118,8 @@ public sealed class AppController : IDisposable
         };
 
         Media.TrackChanged += OnTrackChanged;
+        Media.TrackChanged += (_, _) => _ = Spotify.OnTrackChangedAsync(Media.Track);
+        Spotify.Initialize(Settings.SpotifyClientId);
         Media.PlaybackStateChanged += OnPlaybackStateChanged;
         Media.ArtworkChanged += (_, _) => ThemeManager.Instance.SetArtworkPalette(Media.ArtworkPalette);
 
@@ -508,7 +512,25 @@ public sealed class AppController : IDisposable
         Toast("Lyrics cache cleared");
     }
 
-    private void Toast(string text) => _lyricsPanel?.ShowToast(text);
+    private void Toast(string text)
+    {
+        // Show wherever the user can see it (lyrics panel, and the player panel if it is on screen).
+        if (_lyricsPanel is { IsVisible: true }) _lyricsPanel.ShowToast(text);
+        if (_playerPanel is { IsVisible: true }) _playerPanel.ShowToast(text);
+    }
+
+    /// <summary>Heart button / H key: add or remove the current song from Spotify Liked Songs.</summary>
+    public async Task ToggleLikeAsync()
+    {
+        if (!Spotify.IsConnected)
+        {
+            Toast("Connect Spotify in Settings to like songs");
+            OpenSettings();
+            return;
+        }
+        var message = await Spotify.ToggleLikeAsync(Media.Track);
+        if (!string.IsNullOrEmpty(message)) Toast(message);
+    }
 
     // ------------------------------------------------------------------ settings
 
@@ -669,6 +691,9 @@ public static class DisplayInput
                 break;
             case Key.F5:
                 await app.ReloadLyricsAsync();
+                break;
+            case Key.H:
+                await app.ToggleLikeAsync();
                 break;
             case Key.L:
                 app.CycleLyricsStyle();

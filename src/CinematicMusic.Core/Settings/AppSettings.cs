@@ -122,6 +122,9 @@ public sealed class AppSettings
     public int AutoHideIdleMinutes { get; set; } = 0;
     public string PreferredSource { get; set; } = string.Empty;
 
+    // Spotify (like button). The Client ID is public by design (PKCE); tokens are stored separately, encrypted.
+    public string SpotifyClientId { get; set; } = string.Empty;
+
     public AppSettings Clone() =>
         JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this, SettingsStore.JsonOptions), SettingsStore.JsonOptions)!;
 }

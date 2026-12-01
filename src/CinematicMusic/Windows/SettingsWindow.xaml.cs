@@ -154,6 +154,10 @@ public partial class SettingsWindow : Window
         SourceBox.ItemsSource = sources;
         Select(SourceBox, s.PreferredSource);
 
+        SpotifyRedirectBox.Text = Core.Spotify.SpotifyAuth.RedirectUri;
+        SpotifyClientIdBox.Text = s.SpotifyClientId;
+        UpdateSpotifyStatus();
+
         ShortcutsText.Text = string.Join(Environment.NewLine, new[]
         {
             $"{_app.SettingsHotkey,-15}Open settings (anywhere)",
@@ -166,6 +170,7 @@ public partial class SettingsWindow : Window
             "Ctrl+0         Reset lyrics timing for this song",
             "Ctrl+O         Load .lrc lyrics file",
             "F5             Re-download lyrics",
+            "H              Like / unlike on Spotify",
             "L              Switch lyrics display (Standard / Messages / Focus)",
             "C              Cycle lighting preset",
             "F10            Settings",
@@ -256,6 +261,38 @@ public partial class SettingsWindow : Window
         OpenDataButton.Click += (_, _) => OpenPath(_app.DataDirectory);
         OpenLogButton.Click += (_, _) => OpenPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CinematicMusic", "logs", "app.log"));
         CloseButton.Click += (_, _) => Close();
+
+        SpotifyDashboardButton.Click += (_, _) => OpenUrl("https://developer.spotify.com/dashboard");
+        SpotifyDisconnectButton.Click += (_, _) => _app.Spotify.Disconnect();
+        SpotifyConnectButton.Click += async (_, _) =>
+        {
+            var id = SpotifyClientIdBox.Text.Trim();
+            if (id.Length == 0)
+            {
+                SpotifyStatusText.Text = "Paste your Client ID first (see the steps above).";
+                return;
+            }
+            Commit();
+            SpotifyConnectButton.IsEnabled = false;
+            SpotifyStatusText.Text = "Waiting for you to sign in to Spotify in your browser…";
+            try
+            {
+                await _app.Spotify.ConnectAsync(id);
+            }
+            catch (Exception ex)
+            {
+                SpotifyStatusText.Text = ex.Message;
+                Log.Error("Spotify connect failed", ex);
+                SpotifyConnectButton.IsEnabled = true;
+                return;
+            }
+            SpotifyConnectButton.IsEnabled = true;
+            UpdateSpotifyStatus();
+            // Pick up the current song's liked state right away.
+            _ = _app.Spotify.OnTrackChangedAsync(_app.Media.Track);
+        };
+        _app.Spotify.StateChanged += OnSpotifyStateChanged;
+        Closed += (_, _) => _app.Spotify.StateChanged -= OnSpotifyStateChanged;
     }
 
     private void Commit()
@@ -300,10 +337,23 @@ public partial class SettingsWindow : Window
         s.AutoShowOnPlayback = AutoShowBox.IsChecked == true;
         s.AutoHideIdleMinutes = Value(IdleBox, s.AutoHideIdleMinutes);
         s.PreferredSource = Value(SourceBox, s.PreferredSource);
+        s.SpotifyClientId = SpotifyClientIdBox.Text.Trim();
 
         UpdateSwatches();
         UpdateOffsetLabel();
         _app.ApplySettings(s);
+    }
+
+    private void OnSpotifyStateChanged(object? sender, EventArgs e) => UpdateSpotifyStatus();
+
+    private void UpdateSpotifyStatus()
+    {
+        var sp = _app.Spotify;
+        SpotifyStatusText.Text = sp.IsConnected
+            ? $"✓ Connected{(string.IsNullOrEmpty(sp.AccountName) ? "" : $" as {sp.AccountName}")}"
+            : "Not connected";
+        SpotifyDisconnectButton.IsEnabled = sp.IsConnected;
+        SpotifyConnectButton.Content = sp.IsConnected ? "Reconnect" : "Connect Spotify";
     }
 
     private void UpdateSwatches()
@@ -323,6 +373,18 @@ public partial class SettingsWindow : Window
 
     private static Brush Swatch(string text) =>
         Rgb.TryParse(text, out var c) ? new SolidColorBrush(ThemeManager.ToColor(c)) : Brushes.Transparent;
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Open link failed", ex);
+        }
+    }
 
     private static void OpenPath(string path)
     {

@@ -195,6 +195,38 @@
                 </WrapPanel>
                 <TextBlock Style="{StaticResource Note}" Text="Lyrics are provided by LRCLIB (lrclib.net), a free, open lyrics database. No account or API key is needed." />
 
+                <!-- ================= Spotify ================= -->
+                <TextBlock Style="{StaticResource Section}" Text="Spotify (like button)" />
+                <TextBlock x:Name="SpotifyStatusText" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" Text="Not connected" />
+                <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" TextWrapping="Wrap">
+                    One-time setup (about 2 minutes) so the ♥ button can add songs to your Liked Songs:
+                    <LineBreak />1. Click "Open Spotify Developer Dashboard" and log in with your Spotify account.
+                    <LineBreak />2. Click "Create app". Any name and description work (e.g. "Cinematic Music").
+                    <LineBreak />3. Under Redirect URIs, paste the address below exactly, click Add.
+                    <LineBreak />4. Under "Which API/SDKs are you planning to use?", tick "Web API". Accept the terms and Save.
+                    <LineBreak />5. Open the app's Settings, copy the Client ID, paste it below and click Connect Spotify.
+                </TextBlock>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Label}" Text="Redirect URI" />
+                    <TextBox x:Name="SpotifyRedirectBox" Grid.Column="1" IsReadOnly="True" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Client ID" />
+                    <TextBox x:Name="SpotifyClientIdBox" Grid.Row="1" Grid.Column="1" Margin="0,4" />
+                </Grid>
+                <WrapPanel Margin="0,10,0,0">
+                    <Button x:Name="SpotifyConnectButton" Content="Connect Spotify" Padding="14,6" Margin="0,0,10,8" />
+                    <Button x:Name="SpotifyDisconnectButton" Content="Disconnect" Padding="14,6" Margin="0,0,10,8" />
+                    <Button x:Name="SpotifyDashboardButton" Content="Open Spotify Developer Dashboard" Padding="14,6" Margin="0,0,10,8" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource Note}" Text="The app only asks to read/change your Liked Songs and see what's playing. Your sign-in is stored encrypted for your Windows account; no password or secret key is kept. Songs from YouTube Music and other apps are matched on Spotify by title, artist and length." />
+
                 <!-- ================= Behaviour ================= -->
                 <TextBlock Style="{StaticResource Section}" Text="Behavior" />
                 <CheckBox x:Name="LaunchBox" Content="Launch with Windows" />

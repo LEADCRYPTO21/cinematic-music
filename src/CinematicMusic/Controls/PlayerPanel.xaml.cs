@@ -52,6 +52,8 @@ public partial class PlayerPanel : UserControl
         CShuffle.Click += async (_, _) => await _app.Media.ToggleShuffleAsync();
         CRepeat.Click += async (_, _) => await _app.Media.CycleRepeatAsync();
         CLyricsButton.Click += (_, _) => _app.CycleLyricsStyle();
+        CLike.Click += async (_, _) => await _app.ToggleLikeAsync();
+        LikeButton.Click += async (_, _) => await _app.ToggleLikeAsync();
         CSettingsButton.Click += (_, _) => _app.OpenSettings();
         CHideButton.Click += (_, _) => _app.UserHide();
         CSeek.ValueChanging += (_, v) => CPos.Text = Format(TimeSpan.FromSeconds(v * _app.Media.Duration.TotalSeconds));
@@ -81,6 +83,8 @@ public partial class PlayerPanel : UserControl
             _app.Media.TrackChanged += OnTrackChanged;
             _app.Media.ArtworkChanged += OnArtworkChanged;
             _app.Media.PlaybackStateChanged += OnPlaybackChanged;
+            _app.Spotify.StateChanged += OnLikeStateChanged;
+            OnLikeStateChanged(null, EventArgs.Empty);
             OnTrackChanged(null, EventArgs.Empty);
             OnArtworkChanged(null, EventArgs.Empty);
             OnPlaybackChanged(null, EventArgs.Empty);
@@ -119,6 +123,60 @@ public partial class PlayerPanel : UserControl
         _app.Media.TrackChanged -= OnTrackChanged;
         _app.Media.ArtworkChanged -= OnArtworkChanged;
         _app.Media.PlaybackStateChanged -= OnPlaybackChanged;
+        _app.Spotify.StateChanged -= OnLikeStateChanged;
+    }
+
+    private LikeState _lastLike = LikeState.NotConnected;
+
+    /// <summary>Filled accent heart when the song is in Liked Songs; outline otherwise.</summary>
+    private void OnLikeStateChanged(object? sender, EventArgs e)
+    {
+        var spotify = _app.Spotify;
+        var state = spotify.State;
+        var accent = (Brush)FindResource("AccentBrush");
+        var idle = new SolidColorBrush(Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF));
+        var tip = state switch
+        {
+            LikeState.NotConnected => "Like songs on Spotify — connect your account in Settings (H)",
+            LikeState.Liked => "In your Liked Songs — click to remove (H)",
+            LikeState.NotOnSpotify => "This song wasn't found on Spotify",
+            LikeState.Unknown => "Checking Spotify…",
+            _ => "Add to Spotify Liked Songs (H)",
+        };
+        foreach (var (button, icon) in new[] { (CLike, CLikeIcon), (LikeButton, LikeIcon) })
+        {
+            var liked = state == LikeState.Liked;
+            icon.Fill = liked ? accent : Brushes.Transparent;
+            icon.Stroke = liked ? accent : idle;
+            icon.Effect = liked ? (System.Windows.Media.Effects.Effect)FindResource("TextGlow") : null;
+            button.Opacity = state == LikeState.NotOnSpotify ? 0.35 : spotify.IsBusy ? 0.6 : 1;
+            button.ToolTip = tip;
+            if (liked && _lastLike != LikeState.Liked && _lastLike != LikeState.Unknown && icon.RenderTransform is ScaleTransform st)
+            {
+                // Little heart "pop" when the user likes a song.
+                var pop = new DoubleAnimation(1.45, 1, new Duration(TimeSpan.FromMilliseconds(520)))
+                {
+                    EasingFunction = new ElasticEase { Oscillations = 1, Springiness = 4, EasingMode = EasingMode.EaseOut },
+                };
+                st.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+                st.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+            }
+        }
+        _lastLike = state;
+    }
+
+    public void ShowToast(string text)
+    {
+        ToastText.Text = text;
+        Toast.BeginAnimation(OpacityProperty, new DoubleAnimationUsingKeyFrames
+        {
+            KeyFrames =
+            {
+                new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200))),
+                new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1800))),
+                new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(2400))),
+            },
+        });
     }
 
     // ------------------------------------------------------------------ layout
