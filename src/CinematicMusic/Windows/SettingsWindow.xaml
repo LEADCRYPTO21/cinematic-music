@@ -205,6 +205,7 @@
                     <LineBreak />3. Under Redirect URIs, paste the address below exactly, click Add.
                     <LineBreak />4. Under "Which API/SDKs are you planning to use?", tick "Web API". Accept the terms and Save.
                     <LineBreak />5. Open the app's Settings, copy the Client ID, paste it below and click Connect Spotify.
+                    <LineBreak />Note: since Spotify's 2026 API change, personal apps need the account that created the app to have Spotify Premium.
                 </TextBlock>
                 <Grid>
                     <Grid.ColumnDefinitions>

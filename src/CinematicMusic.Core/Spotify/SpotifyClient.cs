@@ -111,17 +111,44 @@ public sealed class SpotifyClient
         return list;
     }
 
+    // Library endpoints. Since Spotify's February 2026 Web API change, Development Mode apps (every
+    // personal app) must use /me/library with spotify:track: URIs; the older /me/tracks endpoints
+    // answer 403 for them. The old form is kept only as a fallback for apps that still support it.
+
     public async Task<bool> IsSavedAsync(string trackId, CancellationToken ct)
     {
-        using var doc = await GetJsonAsync($"me/tracks/contains?ids={Uri.EscapeDataString(trackId)}", ct).ConfigureAwait(false);
-        return doc != null && doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0 && doc.RootElement[0].GetBoolean();
+        var uri = Uri.EscapeDataString("spotify:track:" + trackId);
+        JsonDocument? doc;
+        try
+        {
+            doc = await GetJsonAsync($"me/library/contains?uris={uri}", ct).ConfigureAwait(false);
+        }
+        catch (SpotifyApiException ex) when (ex.Status == 404)
+        {
+            doc = await GetJsonAsync($"me/tracks/contains?ids={Uri.EscapeDataString(trackId)}", ct).ConfigureAwait(false);
+        }
+        using (doc)
+            return doc != null && doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0 &&
+                   doc.RootElement[0].ValueKind == JsonValueKind.True;
     }
 
     /// <summary>Adds the track to the user's Liked Songs.</summary>
-    public Task SaveAsync(string trackId, CancellationToken ct) => SendAsync(HttpMethod.Put, $"me/tracks?ids={Uri.EscapeDataString(trackId)}", ct);
+    public Task SaveAsync(string trackId, CancellationToken ct) => LibraryAsync(HttpMethod.Put, trackId, ct);
 
     /// <summary>Removes the track from the user's Liked Songs.</summary>
-    public Task RemoveAsync(string trackId, CancellationToken ct) => SendAsync(HttpMethod.Delete, $"me/tracks?ids={Uri.EscapeDataString(trackId)}", ct);
+    public Task RemoveAsync(string trackId, CancellationToken ct) => LibraryAsync(HttpMethod.Delete, trackId, ct);
+
+    private async Task LibraryAsync(HttpMethod method, string trackId, CancellationToken ct)
+    {
+        try
+        {
+            await SendAsync(method, $"me/library?uris={Uri.EscapeDataString("spotify:track:" + trackId)}", ct).ConfigureAwait(false);
+        }
+        catch (SpotifyApiException ex) when (ex.Status == 404)
+        {
+            await SendAsync(method, $"me/tracks?ids={Uri.EscapeDataString(trackId)}", ct).ConfigureAwait(false);
+        }
+    }
 
     /// <summary>
     /// Finds the Spotify track for what is playing: the exact track when Spotify itself is the
@@ -133,7 +160,9 @@ public sealed class SpotifyClient
 
         if (track.SourceAppName == "Spotify")
         {
-            var playing = await GetCurrentlyPlayingAsync(ct).ConfigureAwait(false);
+            SpotifyTrack? playing = null;
+            try { playing = await GetCurrentlyPlayingAsync(ct).ConfigureAwait(false); }
+            catch (SpotifyApiException ex) when (ex.Status is 403 or 404) { /* not available: use search */ }
             if (playing != null && TrackQueryNormalizer.Similarity(TrackQueryNormalizer.CleanTitle(playing.Name), TrackQueryNormalizer.CleanTitle(track.Title)) >= 0.6)
                 return playing;
         }
@@ -219,14 +248,15 @@ public sealed class SpotifyClient
             var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             var status = (int)resp.StatusCode;
             resp.Dispose();
+            var request = $"{method.Method} /{path.Split('?')[0]}";
             var hint = status switch
             {
                 401 => "Spotify sign-in expired — reconnect in Settings",
-                403 => "Spotify refused the request (is your account added to the app's User Management?)",
+                403 => "Spotify refused the request",
                 429 => "Spotify rate limit — try again in a moment",
                 _ => $"Spotify error {status}",
             };
-            throw new SpotifyApiException(status, $"{hint}: {body}");
+            throw new SpotifyApiException(status, $"{hint}: {request} → {body}");
         }
     }
 

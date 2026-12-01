@@ -125,6 +125,8 @@ Spotify only lets apps change your library after you sign in through Spotify, an
 4. Under *Which API/SDKs are you planning to use?*, tick **Web API**. Accept the terms and save.
 5. Open the app's settings on the dashboard, copy the **Client ID**, paste it in Cinematic Music's Settings → Spotify, and click **Connect Spotify**. Your browser opens; approve, then close the tab.
 
+Since Spotify's February 2026 Web API change, personal (Development Mode) apps require the app owner to have **Spotify Premium**, and liking uses Spotify's new library endpoint (`/me/library`), which the app handles automatically.
+
 That's it. The app stays connected. The sign-in is stored encrypted for your Windows account (`%APPDATA%\CinematicMusic\spotify.token`), and no password or client secret is kept. Permissions requested: read/modify Liked Songs, and see what's currently playing. To use the same Spotify app for other people's accounts, add them under the app's **User Management** on the dashboard (Spotify's development-mode rule).
 
 ## First-time setup

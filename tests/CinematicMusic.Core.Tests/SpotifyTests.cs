@@ -60,7 +60,8 @@ public class SpotifyClientTests
             }
             if (r.Headers.Authorization?.Parameter != ValidToken) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
 
-            var id = System.Web.HttpUtility.ParseQueryString(r.RequestUri.Query)["ids"];
+            var qs = System.Web.HttpUtility.ParseQueryString(r.RequestUri.Query);
+            var id = qs["uris"]?.Replace("spotify:track:", "") ?? qs["ids"];
             return (r.Method.Method, path) switch
             {
                 ("GET", "/v1/me") => Json("""{"display_name":"Tester","id":"t1"}"""),
@@ -70,9 +71,11 @@ public class SpotifyClientTests
                     "{\"tracks\":{\"items\":[" +
                     "{\"id\":\"wrong\",\"name\":\"Blinding Lights\",\"duration_ms\":400000,\"artists\":[{\"name\":\"The Weeknd\"}]}," +
                     "{\"id\":\"right\",\"name\":\"Blinding Lights\",\"duration_ms\":200000,\"artists\":[{\"name\":\"The Weeknd\"}]}]}}"),
-                ("GET", "/v1/me/tracks/contains") => Json(Liked.Contains(id!) ? "[true]" : "[false]"),
-                ("PUT", "/v1/me/tracks") => Ok(() => Liked.Add(id!)),
-                ("DELETE", "/v1/me/tracks") => Ok(() => Liked.Remove(id!)),
+                ("GET", "/v1/me/library/contains") => Json(Liked.Contains(id!) ? "[true]" : "[false]"),
+                ("PUT", "/v1/me/library") => Ok(() => Liked.Add(id!)),
+                ("DELETE", "/v1/me/library") => Ok(() => Liked.Remove(id!)),
+                // Removed for Development Mode apps in Spotify's February 2026 change.
+                (_, "/v1/me/tracks") or (_, "/v1/me/tracks/contains") => new HttpResponseMessage(HttpStatusCode.Forbidden),
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
             };
         }
@@ -103,7 +106,8 @@ public class SpotifyClientTests
         Assert.True(await client.IsSavedAsync("abc", default));
         await client.RemoveAsync("abc", default);
         Assert.False(await client.IsSavedAsync("abc", default));
-        Assert.Contains("PUT /v1/me/tracks?ids=abc", fake.Calls);
+        Assert.Contains("PUT /v1/me/library?uris=spotify%3Atrack%3Aabc", fake.Calls);
+        Assert.DoesNotContain(fake.Calls, c => c.Contains("/me/tracks"));
     }
 
     [Fact]
@@ -136,5 +140,34 @@ public class SpotifyClientTests
         var (client, _) = Create();
         var ex = await Assert.ThrowsAsync<SpotifyApiException>(() => client.SaveAsync("x", default));
         Assert.Equal(401, ex.Status);
+    }
+}
+
+public class SpotifyRestrictedTests
+{
+    private sealed class CurrentlyPlayingBlocked : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var path = r.RequestUri!.AbsolutePath;
+            if (path == "/v1/me/player/currently-playing") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+            if (path == "/v1/search")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"tracks\":{\"items\":[{\"id\":\"s1\",\"name\":\"Ghost Town\",\"duration_ms\":271000,\"artists\":[{\"name\":\"Kanye West\"}]}]}}", Encoding.UTF8, "application/json"),
+                });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+    }
+
+    [Fact]
+    public async Task FallsBackToSearchWhenCurrentlyPlayingIsForbidden()
+    {
+        var client = new SpotifyClient("cid", new HttpClient(new CurrentlyPlayingBlocked()), "https://api.test/v1/", "https://accounts.test/")
+        {
+            Tokens = new SpotifyTokens { AccessToken = "t", RefreshToken = "r", ExpiresAtUtc = DateTime.UtcNow.AddHours(1) },
+        };
+        var track = new TrackInfo("Ghost Town", "Kanye West", "", TimeSpan.FromSeconds(271), "Spotify.exe");
+        Assert.Equal("s1", (await client.ResolveAsync(track, default))!.Id);
     }
 }

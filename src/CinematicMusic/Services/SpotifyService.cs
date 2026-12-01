@@ -281,7 +281,9 @@ public sealed class SpotifyService
         {
             Log.Error("Spotify like failed", ex);
             if (ex.Status == 401) Disconnect();
-            return ex.Message.Split(':')[0];
+            return ex.Status == 403
+                ? "Spotify refused it — see Settings → Spotify"
+                : ex.Message.Split(':')[0];
         }
         catch (Exception ex)
         {
